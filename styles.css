@@ -51,6 +51,9 @@ p { margin: 0 0 0.8rem; }
 .lang button:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
 
 /* hero */
+.hero { background: radial-gradient(70% 55% at 50% 42%, rgba(60, 120, 255, 0.10), rgba(5, 6, 11, 0) 70%); }
+/* With the particle canvas on, the name is drawn by the particles; the real heading stays for screen readers and search. */
+.hero.has-particles h1 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .hero { position: relative; min-height: calc(100vh - 58px); min-height: calc(100svh - 58px); overflow: hidden; display: flex; align-items: flex-end; border-bottom: 1px solid var(--line); }
 .hero canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 .glow-fallback { position: absolute; inset: 0; background: radial-gradient(60% 50% at 62% 40%, rgba(90, 176, 255, 0.25), rgba(90, 176, 255, 0) 70%); display: none; }
