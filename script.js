@@ -1,15 +1,5 @@
 // Page behaviour: language, the project tabs, skills, counters and the clock. Text is in i18n.js, projects in projects.js.
 
-Object.assign(STRINGS.en, {
-  heroFact1: "Internship, spring 2027",
-  heroFact2: "Full-time developer after",
-  heroFact3: "Web, desktop, mobile"
-});
-Object.assign(STRINGS.fr, {
-  heroFact1: "Stage, printemps 2027",
-  heroFact2: "Développeur à temps plein ensuite",
-  heroFact3: "Web, bureau, mobile"
-});
 
 const storedLang = () => {
   try { const v = localStorage.getItem("lang"); if (v === "en" || v === "fr") return v; } catch (e) {}
@@ -223,9 +213,7 @@ document.querySelectorAll("[data-lang]").forEach((b) => b.addEventListener("clic
 }));
 
 document.getElementById("year").textContent = new Date().getFullYear();
-setNumber("stat-days", Math.max(0, Math.ceil((new Date(INTERNSHIP_START) - new Date()) / 86400000)), 3);
 tick(); setInterval(tick, reducedMotion ? 30000 : 1000);
 applyLang();
-countUp(document.getElementById("stat-days"));
 syncFromHash();
 
