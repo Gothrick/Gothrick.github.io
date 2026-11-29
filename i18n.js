@@ -5,7 +5,7 @@
 const INTERNSHIP_START = "2027-03-31T09:00:00-04:00";
 
 // LinkedIn profile address for the Contacts section. The link stays hidden while this is empty.
-const LINKEDIN_URL = "";
+const LINKEDIN_URL = "https://www.linkedin.com/in/zackary-ouirzane-12b546311/";
 
 const STRINGS = {
   en: {
