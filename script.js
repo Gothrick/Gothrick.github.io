@@ -22,6 +22,25 @@ const el = (tag, className, text) => {
 const link = (href, label, className) => { const a = el("a", className || "", label); a.href = href; a.rel = "noopener"; return a; };
 const pad = (i) => String(i + 1).padStart(2, "0");
 
+// Real logos (images/icons, from Devicon) for the tools that have one; the rest show as text only.
+const ICONS = {
+  "php": "php", "laravel": "laravel", "react": "react", "react native": "react", "vite": "vite", "tailwind css": "tailwind",
+  "sqlite": "sqlite", "electron": "electron", "graphql": "graphql", "docker": "docker", "c#": "csharp", ".net 8": "dotnet",
+  "asp.net": "dotnet", "python": "python", "pytest": "pytest", "git": "git", "javascript": "javascript", "java": "java",
+  "c++": "cpp", "mysql": "mysql", "postgresql": "postgresql"
+};
+const techList = (names, className) => {
+  const ul = el("ul", `tech-list ${className || ""}`);
+  names.forEach((name) => {
+    const li = el("li");
+    const icon = ICONS[name.toLowerCase()];
+    if (icon) { const img = el("img"); img.src = `images/icons/${icon}.svg`; img.alt = ""; img.width = img.height = 18; img.loading = "lazy"; li.append(img); }
+    li.append(el("span", "", name));
+    ul.append(li);
+  });
+  return ul;
+};
+
 // A number that counts up when it appears.
 const seg = (value, digits) => {
   const text = String(value).padStart(digits || 2, "0");
@@ -262,7 +281,7 @@ function renderPanel() {
     facts.slice(0, 3).forEach((f) => ul.append(el("li", "", f)));
     info.append(ul);
   }
-  if (p.tech && p.tech.length) info.append(el("p", "hud show-tech", p.tech.join("  ·  ")));
+  if (p.tech && p.tech.length) info.append(techList(p.tech, "show-tech"));
   const actions = el("p", "actions");
   if (p.code) actions.append(link(p.code, s("viewCode"), "btn btn-main"));
   if (p.live) actions.append(link(p.live, s("liveDemo"), "btn"));
@@ -302,7 +321,8 @@ PROJECT_LIST.forEach((p, i) => {
 
 function renderSkills() {
   document.getElementById("skills").replaceChildren(...SKILL_GROUPS.map((g) => {
-    const row = el("div"); row.append(el("dt", "", t(g.label)), el("dd", "", g.items.join(", "))); return row;
+    const dd = el("dd"); dd.append(techList(g.items));
+    const row = el("div"); row.append(el("dt", "", t(g.label)), dd); return row;
   }));
 }
 

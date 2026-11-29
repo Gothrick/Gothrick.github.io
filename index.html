@@ -40,9 +40,14 @@
     <canvas id="storm" aria-hidden="true"></canvas>
     <button type="button" class="tick tick-l" data-car="-1" data-i18n-label="carPrev"><svg viewBox="0 0 48 10" aria-hidden="true"><path d="M47 5H2M7 1 2 5l5 4"/></svg></button>
     <button type="button" class="tick tick-r" data-car="1" data-i18n-label="carNext"><svg viewBox="0 0 48 10" aria-hidden="true"><path d="M1 5h45M41 1l5 4-5 4"/></svg></button>
-    <h1 class="sr-only">Zackary Ouirzane</h1>
+    <!-- the first screen says who, what and when, in plain words -->
+    <div class="hero-title">
+      <h1>Zackary Ouirzane</h1>
+      <p class="hero-role" data-i18n="heroRole"></p>
+      <p class="hud hero-fact" data-i18n="heroFact"></p>
+    </div>
     <div class="hero-foot">
-      <span class="hud" data-i18n="tagline"></span>
+      <span class="hud" data-i18n="heroPlace"></span>
       <!-- links carousel: the centred link is framed; the others sit to the sides, fading out -->
       <nav class="carousel" id="carousel" data-i18n-label="carLabel">
         <ul class="car-track">
