@@ -236,10 +236,10 @@ const PROJECTS = [
     },
     tech: ["Python", "Blockchain", "ECDSA", "HTTP", "pytest"],
     image: "images/pychain-demo.jpg",
-    stat: { value: 0, label: { en: "trust between nodes: every block is re-checked", fr: "confiance entre les nœuds : chaque bloc est revérifié" } },
+    stat: { value: 10, label: { en: "HTTP routes on every node: send, mine, sync and catch up", fr: "routes HTTP sur chaque nœud : envoyer, miner, synchroniser, rattraper" } },
     facts: {
-      en: ["Payments signed with ECDSA, double spends blocked", "Proof-of-work mining", "Nodes sync over HTTP and settle forks on their own"],
-      fr: ["Paiements signés avec ECDSA, doubles dépenses bloquées", "Minage par preuve de travail", "Les nœuds se synchronisent par HTTP et règlent les bifurcations seuls"]
+      en: ["Payments signed with ECDSA, double spends blocked", "Proof-of-work mining; every block re-checked, nothing trusted", "Nodes settle forks on their own, choosing the most work"],
+      fr: ["Paiements signés avec ECDSA, doubles dépenses bloquées", "Minage par preuve de travail; chaque bloc revérifié, rien de présumé fiable", "Les nœuds règlent les bifurcations seuls, selon le plus de travail"]
     },
     kind: "solo",
     role: { en: "Solo project", fr: "Projet personnel" },

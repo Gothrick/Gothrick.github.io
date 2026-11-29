@@ -1,4 +1,4 @@
-// All page text, in English and French. Edit the wording here.
+﻿// All page text, in English and French. Edit the wording here.
 // Project text lives in projects.js (use { en: "...", fr: "..." } for each field).
 
 // First day of the internship. The hero counts down the days to it.
@@ -11,7 +11,7 @@ const STRINGS = {
   en: {
     navAbout: "About",
     navProjects: "Projects",
-    navContact: "Contact",
+    navContact: "Contacts",
     heroRole: "Full-stack developer: web, mobile and desktop apps.",
     heroFact: "Internship wanted · March 31 – May 25, 2027",
     heroPlace: "Québec, Canada · English / French",
@@ -73,7 +73,7 @@ const STRINGS = {
   fr: {
     navAbout: "À propos",
     navProjects: "Projets",
-    navContact: "Contact",
+    navContact: "Contacts",
     heroRole: "Développeur full-stack : applications web, mobiles et de bureau.",
     heroFact: "Recherche un stage · 31 mars – 25 mai 2027",
     heroPlace: "Québec, Canada · Français / anglais",

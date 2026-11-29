@@ -191,11 +191,24 @@ const tabs = PROJECT_LIST.map((p, i) => {
 tablist.replaceChildren(...tabs);
 const stripWheel = makeWheel(document.getElementById("strip-view"), tabs, { onSettle: (i) => { if (i !== current) select(i); } });
 document.querySelector(".strip").append(arrow(-1), arrow(1));
+// The index beside the heading: all projects in one line, short names, the current one lit.
+const shortTitle = (p) => t(p.title).split(":")[0].replace(/ in C#$/, "");
+const projectIndex = document.getElementById("project-index");
+const indexLinks = PROJECT_LIST.map((p, i) => {
+  const li = el("li"); const a = el("a"); a.href = `#project-${i + 1}`;
+  a.addEventListener("click", (e) => { e.preventDefault(); select(i); });
+  li.append(a); projectIndex.append(li);
+  return a;
+});
 function renderTabs() {
   tabs.forEach((tab, i) => {
     tab.textContent = t(PROJECT_LIST[i].title);
     tab.setAttribute("aria-selected", String(i === current));
     tab.tabIndex = i === current ? 0 : -1;
+  });
+  indexLinks.forEach((a, i) => {
+    a.textContent = shortTitle(PROJECT_LIST[i]);
+    if (i === current) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current");
   });
   panel.setAttribute("aria-labelledby", `tab-${current}`);
 }
@@ -334,8 +347,6 @@ function applyLang() {
   document.querySelectorAll("[data-lang]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
   // The résumé comes in both languages: the link follows the language of the page.
   document.querySelectorAll("[data-resume]").forEach((a) => { a.href = lang === "fr" ? "resume.pdf" : "resume-en.pdf"; });
-  const n = PROJECT_LIST.length;
-  document.getElementById("projects-count").textContent = `${n} ${n === 1 ? s("projectOne") : s("projectMany")}`;
   renderTabs(); renderPanel(); renderSkills();
   // labels changed width: re-space both wheels
   stripWheel.refresh();

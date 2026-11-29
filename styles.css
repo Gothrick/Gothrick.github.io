@@ -135,6 +135,15 @@ h2 { font-family: var(--logo); font-size: clamp(1.7rem, 4.2vw, 3.1rem); line-hei
 .section + .section::before { content: ""; position: absolute; top: -40px; left: 50%; width: min(1000px, 90vw); height: 80px; transform: translateX(-50%); pointer-events: none;
   background: radial-gradient(50% 50% at 50% 50%, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0) 100%); }
 
+/* the project index beside the heading */
+.project-index { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 6px; list-style: none; margin: 0; padding: 0; counter-reset: p; max-width: 620px; }
+.project-index li { counter-increment: p; display: flex; align-items: center; }
+.project-index li + li::before { content: "·"; color: var(--faint); margin-right: 6px; }
+.project-index a { font: 400 0.74rem var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--soft); padding: 8px 2px;
+  background: linear-gradient(#fff, #fff) left 75% / 0 1px no-repeat; transition: color 0.2s, background-size 0.3s; }
+.project-index a:hover { color: var(--white); background-size: 100% 1px; }
+.project-index a[aria-current="true"] { color: var(--white); text-shadow: var(--glow); background-size: 100% 1px; }
+
 /* projects: one at a time, the screenshot floating over a lit ring, a few HUD lines beside it */
 .show { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 64px; align-items: center; outline: none; }
 .show-media { position: relative; }
@@ -221,6 +230,20 @@ h2 { font-family: var(--logo); font-size: clamp(1.7rem, 4.2vw, 3.1rem); line-hei
   .hero-foot > :last-child { justify-self: center; }
   .carousel { width: 92vw; order: -1; }
   .hero-title { left: 18px; right: 18px; bottom: 132px; max-width: none; }
+  /* every control a thumb can hit: at least 44px tall, without changing how it looks */
+  .lang button { padding: 14px 12px; }
+  .hero-actions .btn-main { padding: 16px 24px; }
+  .text-link { padding: 16px 0; }
+  .car-track a, .strip .tab { padding-block: 15px; }
+  .strip .tick, .hero > .tick { padding-block: 17px; }
+  .dots { gap: 2px; }
+  .dot { width: 34px; height: 44px; }
+  .contact-links a { display: inline-block; padding: 14px 4px; background-position: left 72%; }
+  .section-head { flex-direction: column; align-items: flex-start; gap: 14px; }
+  .project-index { justify-content: flex-start; }
+  .car-track a, .strip .tab, .project-index a, .contact-links a, .text-link, .btn, .email, .brand {
+    min-height: 44px; display: inline-flex; align-items: center; }
+  .brand { justify-content: center; }
   .section { min-height: 0; }
   .hero-scroll { display: none; }
   .section { padding-block: 80px; }
