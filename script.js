@@ -27,7 +27,7 @@ const ICONS = {
   "php": "php", "laravel": "laravel", "react": "react", "react native": "react", "vite": "vite", "tailwind css": "tailwind",
   "sqlite": "sqlite", "electron": "electron", "graphql": "graphql", "docker": "docker", "c#": "csharp", ".net 8": "dotnet",
   "asp.net": "dotnet", "python": "python", "pytest": "pytest", "git": "git", "javascript": "javascript", "java": "java",
-  "c++": "cpp", "mysql": "mysql", "postgresql": "postgresql"
+  "c++": "cpp", "mysql": "mysql", "postgresql": "postgresql", "linux": "linux", "sql": "sql"
 };
 const techList = (names, className) => {
   const ul = el("ul", `tech-list ${className || ""}`);
