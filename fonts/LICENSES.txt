@@ -2,4 +2,5 @@ Fonts in this folder, all under the SIL Open Font License 1.1 (https://openfontl
 
 - Space Grotesk, by Florian Karsten
 - Geist Mono, by Vercel
+- Rubik Mono One, by Hubert and Fischer
 - DSEG7 Classic, by Keshikan (https://github.com/keshikan/DSEG)
