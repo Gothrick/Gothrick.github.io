@@ -4,6 +4,9 @@
 // First day of the internship. The hero counts down the days to it.
 const INTERNSHIP_START = "2027-03-31T09:00:00-04:00";
 
+// LinkedIn profile address for the Contacts section. The link stays hidden while this is empty.
+const LINKEDIN_URL = "";
+
 const STRINGS = {
   en: {
     navAbout: "About",
@@ -43,7 +46,7 @@ const STRINGS = {
     aboutP1: "I'm studying computer science technology in Québec, with a focus on full-stack web, mobile, and desktop development. Before and during school I worked as an IT technician at Rheinmetall Canada, deploying workstations through Active Directory and solving hardware and software problems, so I'm comfortable in a professional IT environment.",
     aboutP2: "I speak French (native) and English (professional). Outside of code: video games, basketball, and team sports.",
     skillsTitle: "Skills",
-    contactTitle: "Let's talk",
+    contactTitle: "Contacts",
     aboutShort: "Computer science technology student at Cégep de Saint-Jean-sur-Richelieu. I build full-stack web, mobile and desktop apps. Before that, IT technician at Rheinmetall Canada. French and English.",
     viewDetails: "View details →",
     code: "Code ↗",
@@ -102,7 +105,7 @@ const STRINGS = {
     aboutP1: "J'étudie les techniques de l'informatique au Québec, avec un intérêt pour le développement web full-stack, mobile et logiciel. Avant et pendant mes études, j'ai travaillé comme technicien TI chez Rheinmetall Canada, où je déployais des postes de travail avec Active Directory et résolvais des problèmes matériels et logiciels. Je suis donc à l'aise dans un environnement TI professionnel.",
     aboutP2: "Je parle français (langue maternelle) et anglais (professionnel). En dehors du code : jeux vidéo, basketball et sports d'équipe.",
     skillsTitle: "Compétences",
-    contactTitle: "On se parle",
+    contactTitle: "Contacts",
     aboutShort: "Étudiant en techniques de l'informatique au Cégep de Saint-Jean-sur-Richelieu. Je développe des applications web full-stack, mobiles et de bureau. Avant, technicien TI chez Rheinmetall Canada. Français et anglais.",
     viewDetails: "Voir les détails →",
     code: "Code ↗",

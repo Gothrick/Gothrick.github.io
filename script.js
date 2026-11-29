@@ -1,4 +1,4 @@
-// Page behaviour: language, the project tabs, skills, counters and the clock. Text is in i18n.js, projects in projects.js.
+// Page behaviour: language, the project showcase and its wheel, the hero links wheel, skills and counters. Text is in i18n.js, projects in projects.js.
 
 
 const storedLang = () => {
@@ -36,9 +36,107 @@ const arrow = (dir) => {
   b.innerHTML = dir < 0
     ? '<svg viewBox="0 0 48 10" aria-hidden="true"><path d="M47 5H2M7 1 2 5l5 4"/></svg>'
     : '<svg viewBox="0 0 48 10" aria-hidden="true"><path d="M1 5h45M41 1l5 4-5 4"/></svg>';
-  b.addEventListener("click", () => select((current + dir + PROJECT_LIST.length) % PROJECT_LIST.length));
+  b.addEventListener("click", () => stripWheel.step(dir));
   return b;
 };
+
+// A looping wheel of items, like a dial: drag it, swipe it or scroll it sideways, and it carries on
+// round forever instead of running back to the first item. The item in the middle is the active one;
+// the others sit either side, smaller and fainter. Clicking a side item turns the wheel to it;
+// clicking the middle one uses it. onSettle(i) runs when the wheel comes to rest on item i.
+function makeWheel(view, items, { onSettle = () => {}, gap = 30 } = {}) {
+  const n = items.length;
+  let pos = 0, target = 0, slot = 160, raf = 0, idle = 0, down = null, dragged = false, widths = [];
+  const mod = (k) => ((k % n) + n) % n;
+  const wrap = (d) => mod(d + n / 2) - n / 2;        // signed distance round the loop, in [-n/2, n/2)
+  const active = () => mod(Math.round(target));
+  const measure = () => {
+    widths = items.map((el) => el.offsetWidth);
+    slot = widths.reduce((a, b) => a + b, 0) / n + gap;   // average step, for dragging
+  };
+  // centre-to-centre distance between neighbours a and a+1: each item keeps its own width
+  const span = (a) => widths[mod(a)] / 2 + gap + widths[mod(a + 1)] / 2;
+  function layout() {
+    const cx = view.clientWidth / 2, c = Math.floor(pos), f = pos - c;
+    const base = -f * span(c);
+    items.forEach((el, i) => {
+      const k = Math.round(wrap(i - c - 0.5) + 0.5);  // whole steps from item c, either way round
+      let x = base;
+      if (k > 0) for (let j = 0; j < k; j++) x += span(c + j);
+      else for (let j = 1; j <= -k; j++) x -= span(c - j);
+      const ad = Math.abs(wrap(i - pos));
+      el.style.transform = `translate(${(cx + x).toFixed(1)}px, -50%) translateX(-50%) scale(${(1 - Math.min(ad, 2) * 0.06).toFixed(3)})`;
+      el.style.opacity = String(Math.max(0, 1 - ad * 0.3).toFixed(3));
+      el.style.visibility = ad > 2.45 ? "hidden" : "";
+      el.classList.toggle("on", ad < 0.5);
+    });
+  }
+  function settle() { pos = target = mod(Math.round(target)); layout(); onSettle(active()); }
+  function run() {
+    cancelAnimationFrame(raf);
+    let last = performance.now();
+    const frame = (now) => {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      pos += (target - pos) * (reducedMotion ? 1 : Math.min(1, dt * 9));
+      if (Math.abs(target - pos) < 0.002) { settle(); return; }
+      layout(); raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+  }
+  const goTo = (i) => { target = Math.round(pos + wrap(i - pos)); run(); };
+  const step = (dir) => { target = Math.round(target) + dir; run(); };
+
+  view.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    const now = performance.now();
+    down = { x: e.clientX, pos, lx: e.clientX, lt: now, v: 0 };
+    dragged = false;
+  });
+  view.addEventListener("pointermove", (e) => {
+    if (!down) return;
+    const dx = e.clientX - down.x;
+    if (!dragged && Math.abs(dx) < 6) return;
+    if (!dragged) { dragged = true; view.setPointerCapture(e.pointerId); cancelAnimationFrame(raf); view.classList.add("dragging"); }
+    const now = performance.now();
+    down.v = (e.clientX - down.lx) / Math.max(1, now - down.lt); down.lx = e.clientX; down.lt = now;
+    pos = down.pos - dx / slot; target = pos; layout();
+  });
+  const release = () => {
+    if (!down) return;
+    // a flick carries on a little, then lands on the nearest item
+    if (dragged) { target = Math.round(pos - (down.v * 160) / slot); view.classList.remove("dragging"); run(); }
+    down = null;
+  };
+  view.addEventListener("pointerup", release);
+  view.addEventListener("pointercancel", release);
+  view.addEventListener("click", (e) => {
+    if (dragged) { e.preventDefault(); e.stopPropagation(); dragged = false; return; }
+    const item = items.find((el) => el.contains(e.target));
+    if (!item) return;
+    const i = items.indexOf(item);
+    if (i !== active() || Math.abs(pos - target) > 0.01) { e.preventDefault(); e.stopPropagation(); goTo(i); }
+  }, true);
+  // sideways scrolling (trackpads, shift + wheel) turns it too; plain vertical scrolling still scrolls the page
+  view.addEventListener("wheel", (e) => {
+    const dx = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.shiftKey ? e.deltaY : 0;
+    if (!dx) return;
+    e.preventDefault(); cancelAnimationFrame(raf);
+    pos += dx / slot; target = pos; layout();
+    clearTimeout(idle); idle = setTimeout(() => { target = Math.round(pos); run(); }, 140);
+  }, { passive: false });
+  // tabbing to a side item with the keyboard turns the wheel to it
+  view.addEventListener("focusin", (e) => {
+    const item = items.find((el) => el.contains(e.target));
+    if (item && e.target.matches(":focus-visible")) goTo(items.indexOf(item));
+  });
+  items.forEach((el) => el.querySelectorAll("a").forEach((a) => { a.draggable = false; }));
+  addEventListener("resize", () => { measure(); layout(); });
+  return {
+    goTo, step, active,
+    refresh() { measure(); layout(); },
+    jump(i) { pos = target = mod(i); measure(); layout(); },
+  };
+}
 function countUp(node) {
   const target = Number(node.dataset.target);
   const width = node.textContent.length;
@@ -63,30 +161,25 @@ const tablist = document.getElementById("tablist");
 const panel = document.getElementById("panel");
 let current = 0;
 
-// The strip of project names under the showcase: the current one is centred and framed, like the
-// links carousel in the hero.
-const stripView = document.getElementById("strip-view");
+// The wheel of project names under the showcase. Turning it to a project shows that project.
+const tabs = PROJECT_LIST.map((p, i) => {
+  const tab = el("button", "tab");
+  tab.type = "button"; tab.id = `tab-${i}`;
+  tab.setAttribute("role", "tab");
+  tab.setAttribute("aria-controls", "panel");
+  return tab;
+});
+tablist.replaceChildren(...tabs);
+const stripWheel = makeWheel(document.getElementById("strip-view"), tabs, { onSettle: (i) => { if (i !== current) select(i); } });
+document.querySelector(".strip").append(arrow(-1), arrow(1));
 function renderTabs() {
-  tablist.replaceChildren(...PROJECT_LIST.map((p, i) => {
-    const tab = el("button", "tab", t(p.title));
-    tab.type = "button"; tab.id = `tab-${i}`;
-    tab.setAttribute("role", "tab");
-    tab.setAttribute("aria-controls", "panel");
+  tabs.forEach((tab, i) => {
+    tab.textContent = t(PROJECT_LIST[i].title);
     tab.setAttribute("aria-selected", String(i === current));
     tab.tabIndex = i === current ? 0 : -1;
-    tab.addEventListener("click", () => select(i));
-    return tab;
-  }));
+  });
   panel.setAttribute("aria-labelledby", `tab-${current}`);
-  placeStrip();
 }
-function placeStrip() {
-  const tab = document.getElementById(`tab-${current}`);
-  if (tab) tablist.style.transform = `translateX(${stripView.clientWidth / 2 - (tab.offsetLeft + tab.offsetWidth / 2)}px)`;
-}
-addEventListener("resize", placeStrip);
-// arrows either side of the strip
-document.querySelector(".strip").append(arrow(-1), arrow(1));
 
 // The showcase: the screenshot floating over a lit ring, and a few HUD lines beside it. Short on
 // purpose: one sentence, one number, the stack, the code.
@@ -135,6 +228,7 @@ function renderPanel() {
 function select(i, { focus = false, updateHash = true } = {}) {
   current = i;
   renderTabs(); renderPanel();
+  if (stripWheel.active() !== i) stripWheel.goTo(i);
   if (focus) document.getElementById(`tab-${i}`).focus();
   if (updateHash) history.replaceState(null, "", `#project-${i + 1}`);
 }
@@ -166,30 +260,20 @@ function renderSkills() {
   }));
 }
 
-function setNumber(id, value, digits) {
-  const node = document.getElementById(id);
-  const text = String(value).padStart(digits, "0");
-  node.textContent = text; node.dataset.ghost = text.replace(/\d/g, "8"); node.dataset.target = value;
-}
-const clock = document.getElementById("clock");
-function tick() {
-  const text = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Toronto", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).format(new Date());
-  clock.textContent = reducedMotion ? text.slice(0, 5) : text;
-  clock.dataset.ghost = clock.textContent.replace(/\d/g, "8");
-}
-
 function applyLang() {
   document.documentElement.lang = lang;
   document.querySelectorAll("[data-i18n]").forEach((n) => { n.textContent = s(n.dataset.i18n); });
   document.querySelectorAll("[data-i18n-html]").forEach((n) => { n.innerHTML = s(n.dataset.i18nHtml); });
   document.querySelectorAll("[data-i18n-label]").forEach((n) => n.setAttribute("aria-label", s(n.dataset.i18nLabel)));
   document.querySelectorAll("[data-lang]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
-  if (window.placeCarousel) placeCarousel();
   // The résumé comes in both languages: the link follows the language of the page.
   document.querySelectorAll("[data-resume]").forEach((a) => { a.href = lang === "fr" ? "resume.pdf" : "resume-en.pdf"; });
   const n = PROJECT_LIST.length;
   document.getElementById("projects-count").textContent = `${n} ${n === 1 ? s("projectOne") : s("projectMany")}`;
   renderTabs(); renderPanel(); renderSkills();
+  // labels changed width: re-space both wheels
+  stripWheel.refresh();
+  if (window.heroWheel) heroWheel.refresh();
 }
 document.querySelectorAll("[data-lang]").forEach((b) => b.addEventListener("click", () => {
   lang = b.dataset.lang;
@@ -197,39 +281,27 @@ document.querySelectorAll("[data-lang]").forEach((b) => b.addEventListener("clic
   applyLang();
 }));
 
-// Hero links carousel. The centred link is the active one. Clicking a side link (or an arrow) slides it
-// to the centre; clicking the centred link follows it. Tabbing through the links centres each in turn.
-(function carousel() {
+// The hero's links wheel: same dial as the projects, with the side arrows and the arrow keys.
+(function heroLinks() {
   const car = document.getElementById("carousel");
   if (!car) return;
-  const track = car.querySelector(".car-track");
-  const items = [...track.children];
-  let active = Math.max(0, items.findIndex((li) => li.classList.contains("on")));
-  let pointing = false;
-  const place = () => {
-    items.forEach((li, i) => li.classList.toggle("on", i === active));
-    const li = items[active];
-    track.style.transform = `translateX(${car.clientWidth / 2 - (li.offsetLeft + li.offsetWidth / 2)}px)`;
-  };
-  const go = (i) => { active = (i + items.length) % items.length; place(); };
-  items.forEach((li, i) => {
-    const a = li.querySelector("a");
-    a.addEventListener("pointerdown", () => { pointing = true; });
-    a.addEventListener("click", (e) => { pointing = false; if (i !== active) { e.preventDefault(); go(i); } });
-    a.addEventListener("focus", () => { if (!pointing && i !== active) go(i); });
-  });
-  document.querySelectorAll("[data-car]").forEach((b) => b.addEventListener("click", () => go(active + Number(b.dataset.car))));
+  const items = [...car.querySelectorAll(".car-track > li")];
+  const wheel = makeWheel(car, items);
+  wheel.jump(Math.max(0, items.findIndex((li) => li.classList.contains("on"))));
+  document.querySelectorAll("[data-car]").forEach((b) => b.addEventListener("click", () => wheel.step(Number(b.dataset.car))));
   addEventListener("keydown", (e) => {
     if (scrollY > innerHeight * 0.5 || e.target.closest("input,textarea,[role=tablist]")) return;
-    if (e.key === "ArrowRight") go(active + 1);
-    else if (e.key === "ArrowLeft") go(active - 1);
+    if (e.key === "ArrowRight") wheel.step(1);
+    else if (e.key === "ArrowLeft") wheel.step(-1);
   });
-  addEventListener("resize", place);
-  window.placeCarousel = place;
+  window.heroWheel = wheel;
 })();
 
-document.getElementById("year").textContent = new Date().getFullYear();
-tick(); setInterval(tick, reducedMotion ? 30000 : 1000);
+// LinkedIn appears in Contacts once its address is set in i18n.js.
+if (typeof LINKEDIN_URL === "string" && LINKEDIN_URL) {
+  const li = document.getElementById("linkedin");
+  li.href = LINKEDIN_URL; li.hidden = false;
+}
 // The bar is see-through over the hero and turns frosted once the page scrolls.
 const nav = document.querySelector(".nav");
 const navState = () => nav.classList.toggle("scrolled", scrollY > 24);
