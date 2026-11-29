@@ -1,7 +1,8 @@
-// The hero: a red katana made of ~150,000 particles, floating in a pale lit room. Each particle sits on
-// the surface of a real 3D katana model and is lit with that surface's normal, so depth comes from light
-// and shade only: one red throughout. Where the cursor passes, particles blow off as dust, drift, and
-// settle back. The physics runs on the GPU. Camera effects (glow, grain, vignette) finish the image.
+// The hero: a red katana made of ~200,000 particles, floating over a concrete pedestal in a glass room.
+// Each particle sits on the surface of a 3D katana model and is lit with that surface's normal, so depth
+// comes from light and shade only: one red throughout. The pedestal reflects the sword. Where the cursor
+// passes, particles blow off as dust, drift, and settle back. The physics runs on the GPU. Camera
+// effects (glow, grain, vignette) finish the image.
 import * as THREE from "three";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
@@ -9,6 +10,7 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { sampleKatana } from "./katana-model.js";
+import { buildRoom, FLOOR_Y } from "./room.js";
 
 const hero = document.getElementById("hero");
 const canvas = document.getElementById("storm");
@@ -29,7 +31,7 @@ if (renderer) start(renderer);
 function start(renderer) {
   hero.classList.add("has-particles");
   const small = innerWidth < 760;
-  const S = small ? 200 : 384, COUNT = S * S;
+  const S = small ? 220 : 448, COUNT = S * S;
   const floatOK = renderer.extensions.has("EXT_color_buffer_float");
   const type = floatOK ? THREE.FloatType : THREE.HalfFloatType;
 
@@ -94,9 +96,7 @@ function start(renderer) {
       void main() { vec4 P = texture2D(tPos, vUv); gl_FragColor = vec4(P.xyz + texture2D(tVel, vUv).xyz * uDt, P.w); }`,
   });
   const runPass = (mat, target) => { quad.material = mat; renderer.setRenderTarget(target); renderer.render(simScene, simCam); };
-  // seed the state
-  const startTex = dataTex(startData);
-  copyMat.uniforms.tSrc.value = startTex; runPass(copyMat, posA);
+  copyMat.uniforms.tSrc.value = dataTex(startData); runPass(copyMat, posA);
   copyMat.uniforms.tSrc.value = dataTex(new Float32Array(COUNT * 4)); runPass(copyMat, velA);
   renderer.setRenderTarget(null);
 
@@ -118,109 +118,71 @@ function start(renderer) {
   pg.setAttribute("aNormal", new THREE.BufferAttribute(model.normal, 3));
   pg.setAttribute("aShine", new THREE.BufferAttribute(model.shine, 1));
   pg.setAttribute("aSeed", new THREE.BufferAttribute(seeds, 1));
-  const pointsMat = new THREE.ShaderMaterial({
-    uniforms: { tPos: { value: posA.texture }, tTgt: { value: tgtTex }, uSize: { value: 1 } },
+  const shared = { tPos: { value: posA.texture }, tTgt: { value: tgtTex }, uSize: { value: 1 }, uFloor: { value: FLOOR_Y } };
+  const pointsMaterial = (reflect) => new THREE.ShaderMaterial({
+    uniforms: shared, defines: reflect ? { REFLECT: 1 } : {}, transparent: reflect, depthWrite: !reflect,
     vertexShader: `
       attribute vec2 aRef; attribute vec3 aNormal; attribute float aShine; attribute float aSeed;
-      uniform sampler2D tPos, tTgt; uniform float uSize;
-      varying vec3 vCol;
+      uniform sampler2D tPos, tTgt; uniform float uSize, uFloor;
+      varying vec3 vCol; varying float vAlpha;
       void main() {
         vec3 p = texture2D(tPos, aRef).xyz, t = texture2D(tTgt, aRef).xyz;
         float dust = smoothstep(0.04, 0.7, length(t - p));
         vec4 wp = modelMatrix * vec4(p, 1.0);
         vec3 n = normalize(mat3(modelMatrix) * aNormal);
         vec3 V = normalize(cameraPosition - wp.xyz);
-        vec3 key = normalize(vec3(-0.25, 1.0, 0.45));   // the big light overhead
-        vec3 fill = normalize(vec3(0.7, 0.1, 0.9));      // soft bounce from the front right
-        float diff = max(dot(n, key), 0.0), bounce = max(dot(n, fill), 0.0), under = max(-n.y, 0.0);
+        vec3 key = normalize(vec3(-0.25, 1.0, 0.45));   // the light strip overhead
+        vec3 fill = normalize(vec3(0.7, 0.1, 0.9));      // soft bounce from the glass, front right
+        #ifdef REFLECT
+          key.y = -key.y; fill.y = -fill.y;
+        #endif
+        float diff = max(dot(n, key), 0.0), bounce = max(dot(n, fill), 0.0);
         float spec = pow(max(dot(n, normalize(key + V)), 0.0), mix(18.0, 90.0, aShine)) * aShine
                    + pow(max(dot(n, normalize(fill + V)), 0.0), 70.0) * aShine * 0.45;
         float rim = pow(1.0 - max(dot(n, V), 0.0), 3.0);
-        vec3 red = vec3(0.5, 0.014, 0.022);
-        float light = 0.018 + pow(diff, 1.6) * 1.25 + bounce * 0.07 + under * 0.02 + rim * 0.12;
-        // faces turned down sit in their own shadow
-        light *= mix(0.3, 1.0, smoothstep(-0.9, 0.5, n.y));
+        vec3 red = vec3(0.46, 0.012, 0.02);
+        float light = 0.016 + pow(diff, 1.6) * 1.2 + bounce * 0.08 + rim * 0.14;
+        // faces turned away from the light sit in their own shadow
+        light *= mix(0.28, 1.0, smoothstep(-0.9, 0.5, dot(n, key)));
         vec3 c = red * light + vec3(1.0, 0.34, 0.3) * spec * 1.1;
-        // grains further back are a touch darker, which reads as depth inside the cloud
-        c *= mix(1.0, 0.72, smoothstep(-0.2, 0.25, -dot(n, V)));
-        // loose dust loses the shading and becomes a soft mid red
-        vCol = mix(c, red * 0.75, dust);
+        c *= mix(1.0, 0.7, smoothstep(-0.2, 0.25, -dot(n, V)));
+        vCol = mix(c, red * 0.7, dust);
+        vAlpha = 1.0;
+        #ifdef REFLECT
+          // the mirrored sword fades with its distance below the pedestal top
+          vAlpha = 0.6 * exp(-(uFloor - wp.y) * 0.4);
+          vCol *= 0.8;
+        #endif
         vec4 mv = viewMatrix * wp;
         gl_PointSize = uSize * (0.75 + 0.5 * aSeed) * (1.0 - dust * 0.3) / -mv.z;
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: `
-      varying vec3 vCol;
+      varying vec3 vCol; varying float vAlpha;
       void main() {
         if (length(gl_PointCoord - 0.5) > 0.5) discard;
-        gl_FragColor = vec4(vCol, 1.0);
+        gl_FragColor = vec4(vCol, vAlpha);
       }`,
   });
-  const sword = new THREE.Points(pg, pointsMat);
-  sword.frustumCulled = false;
+  const sword = new THREE.Points(pg, pointsMaterial(false));
+  const mirror = new THREE.Points(pg, pointsMaterial(true));
+  sword.frustumCulled = mirror.frustumCulled = false;
+  mirror.matrixAutoUpdate = false;
+  mirror.renderOrder = 1;
 
-  // --- the room: pale walls, a light in the ceiling, a round platform with glowing rings -----------
+  // --- the room ------------------------------------------------------------------------------------
   const scene = new THREE.Scene();
-  const mist = new THREE.Color(0.74, 0.77, 0.8);
+  const mist = new THREE.Color(0.34, 0.37, 0.41);
   scene.background = mist;
-  const room = new THREE.Group();
-  scene.add(room, sword);
-  const roomMat = (frag) => new THREE.ShaderMaterial({
-    uniforms: { uMist: { value: mist } }, side: THREE.DoubleSide,
-    vertexShader: `varying vec3 vW; varying vec3 vL; void main() { vL = position; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `uniform vec3 uMist; varying vec3 vW; varying vec3 vL;
-      vec3 haze(vec3 c) { float d = length(vW - cameraPosition); return mix(c, uMist, smoothstep(14.0, 60.0, d) * 0.7); }
-      ${frag}`,
-  });
-  // curved back wall: brightest near the ceiling light, falling off to the sides and floor
-  const wall = new THREE.Mesh(new THREE.CylinderGeometry(26, 26, 40, 96, 1, true), roomMat(`
-    void main() {
-      float h = smoothstep(-6.0, 14.0, vW.y), side = 1.0 - pow(abs(normalize(vW.xz).x), 1.6) * 0.35;
-      vec3 c = mix(vec3(0.6, 0.63, 0.67), vec3(0.95, 0.96, 0.975), h) * side;
-      gl_FragColor = vec4(haze(c), 1.0);
-    }`));
-  wall.position.y = 8;
-  // floor around the platform
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(26, 96).rotateX(-Math.PI / 2), roomMat(`
-    void main() {
-      float r = length(vW.xz);
-      vec3 c = mix(vec3(0.84, 0.86, 0.88), vec3(0.62, 0.65, 0.69), smoothstep(6.0, 22.0, r));
-      gl_FragColor = vec4(haze(c), 1.0);
-    }`));
-  floor.position.y = -3.05;
-  // the platform: a slightly glossy top with a soft shadow under the sword
-  const platTop = new THREE.Mesh(new THREE.CircleGeometry(7.6, 128).rotateX(-Math.PI / 2), roomMat(`
-    void main() {
-      float r = length(vL.xz);
-      vec3 c = mix(vec3(0.97, 0.975, 0.98), vec3(0.8, 0.82, 0.85), smoothstep(0.0, 7.6, r));
-      float shadow = exp(-pow(vL.x / 4.6, 2.0) - pow((vL.z - 0.2) / 0.9, 2.0));
-      c *= 1.0 - shadow * 0.22;
-      gl_FragColor = vec4(haze(c), 1.0);
-    }`));
-  platTop.position.y = -2.6;
-  const platSide = new THREE.Mesh(new THREE.CylinderGeometry(7.6, 7.9, 0.45, 128, 1, true), roomMat(`
-    void main() { float k = smoothstep(-0.22, 0.22, vL.y); gl_FragColor = vec4(haze(mix(vec3(0.55, 0.58, 0.62), vec3(0.86, 0.88, 0.9), k)), 1.0); }`));
-  platSide.position.y = -2.83;
-  // glowing rings (bright enough to bloom) and the ceiling light
-  const glow = (v) => new THREE.MeshBasicMaterial({ color: new THREE.Color(v, v, v * 1.02) });
-  for (const [r, w, v] of [[7.6, 0.03, 1.45], [5.1, 0.016, 1.12], [2.9, 0.012, 1.02]]) {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(r, w, 8, 160).rotateX(Math.PI / 2), glow(v));
-    ring.position.y = -2.6 + w; room.add(ring);
-  }
-  const ceiling = new THREE.Mesh(new THREE.CircleGeometry(9, 96).rotateX(Math.PI / 2), roomMat(`
-    void main() { float r = length(vL.xz) / 9.0; gl_FragColor = vec4(vec3(1.35 - r * 0.45), 1.0); }`));
-  ceiling.position.y = 9.5;
-  const ceilRing = new THREE.Mesh(new THREE.TorusGeometry(9.2, 0.05, 8, 160).rotateX(Math.PI / 2), glow(1.6));
-  ceilRing.position.y = 9.5;
-  room.add(wall, floor, platTop, platSide, ceiling, ceilRing);
+  const { room, tick: roomTick, dustMat } = buildRoom(mist);
+  scene.add(room, mirror, sword);
 
   // --- camera and finishing -----------------------------------------------------------------------
   const FOV = 30;
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 400);
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.32, 0.8, 1.0);
-  composer.addPass(bloom);
+  composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.4, 0.85, 0.95));
   composer.addPass(new OutputPass());
   const grain = new ShaderPass({
     uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) } },
@@ -229,9 +191,9 @@ function start(renderer) {
       float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       void main() {
         vec4 c = texture2D(tDiffuse, vUv);
-        c.rgb += (hash(floor(vUv * uRes) + fract(uTime) * 91.7) - 0.5) * 0.045;
+        c.rgb += (hash(floor(vUv * uRes) + fract(uTime) * 91.7) - 0.5) * 0.05;
         vec2 q = vUv - 0.5; q.x *= uRes.x / uRes.y * 0.75;
-        c.rgb *= mix(0.78, 1.0, smoothstep(0.95, 0.25, length(q)));
+        c.rgb *= mix(0.68, 1.0, smoothstep(0.95, 0.2, length(q)));
         gl_FragColor = c;
       }`,
   });
@@ -250,18 +212,26 @@ function start(renderer) {
     const D = Math.max(D0, fit);
     scale = D / D0;
     room.scale.setScalar(scale);
-    camera.position.set(0, 3.0 * scale, D);
-    camera.lookAt(0, 0.1 * scale, 0);
-    // small grains, so the sword reads as particles up close and as a solid from afar
-    pointsMat.uniforms.uSize.value = (small ? 26 : 21) * dpr * scale * (H / 900);
+    shared.uFloor.value = FLOOR_Y * scale;
+    camera.position.set(0, 2.6 * scale, D);
+    camera.lookAt(0, -0.1 * scale, 0);
+    // fine grains: they read as particles up close and as a solid from afar
+    shared.uSize.value = (small ? 24 : 18) * dpr * scale * (H / 900);
+    dustMat.uniforms.uSize.value = 40 * dpr * scale * (H / 900);
   }
 
+  const mirrorM = new THREE.Matrix4();
   function pose(t) {
     sword.rotation.y = Math.sin(t * 0.2) * 0.22;
     sword.rotation.x = 0.06 + Math.sin(t * 0.15) * 0.05;
     sword.rotation.z = Math.sin(t * 0.11) * 0.015;
-    sword.position.y = (0.25 + Math.sin(t * 0.45) * 0.07) * scale;
+    sword.position.y = (0.15 + Math.sin(t * 0.45) * 0.07) * scale;
     sword.updateMatrixWorld();
+    // reflection: the sword mirrored in the pedestal's surface
+    const h = FLOOR_Y * scale;
+    mirrorM.makeTranslation(0, h, 0).multiply(new THREE.Matrix4().makeScale(1, -1, 1)).multiply(new THREE.Matrix4().makeTranslation(0, -h, 0));
+    mirror.matrix.copy(mirrorM).multiply(sword.matrixWorld);
+    mirror.matrixWorld.copy(mirror.matrix);
   }
 
   // --- pointer, in the sword's own space ----------------------------------------------------------
@@ -285,6 +255,7 @@ function start(renderer) {
     if (visible && !document.hidden) {
       clock += dt;
       pose(clock);
+      roomTick(clock);
       const u = velMat.uniforms;
       u.uPtrOn.value = ptr.on ? 1 : 0;
       const k = 1 / Math.max(dt, 0.008);
@@ -292,13 +263,13 @@ function start(renderer) {
       u.uPtr.value.set(ptr.x, ptr.y, 0);
       ptr.px = ptr.x; ptr.py = ptr.y;
       simulate(dt, clock);
-      pointsMat.uniforms.tPos.value = posA.texture;
+      shared.tPos.value = posA.texture;
       grain.uniforms.uTime.value = clock;
       composer.render(dt);
     }
     requestAnimationFrame(frame);
   }
-  function still() { pose(0); pointsMat.uniforms.tPos.value = posA.texture; composer.render(); }
+  function still() { pose(0); roomTick(0); shared.tPos.value = posA.texture; composer.render(); }
 
   let resizeTimer = 0;
   addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { resize(); if (reduced) still(); }, 150); });
