@@ -22,33 +22,22 @@ const el = (tag, className, text) => {
 const link = (href, label, className) => { const a = el("a", className || "", label); a.href = href; a.rel = "noopener"; return a; };
 const pad = (i) => String(i + 1).padStart(2, "0");
 
-const TECH_COLORS = {
-  "react": [190, 70], "vue": [150, 45], "node.js": [120, 40], "java": [24, 75], "html": [16, 75], "git": [12, 75],
-  "python": [212, 60], "javascript": [48, 85], "typescript": [212, 55], "css": [212, 55], "c": [212, 55], "c++": [212, 55],
-  "docker": [205, 70], "postgresql": [220, 45], "mysql": [200, 50], "sql": [190, 45], "sqlite": [195, 40],
-  "pytest": [195, 60], "blockchain": [38, 80], "ecdsa": [300, 45], "http": [170, 55], ".net 8": [262, 50], "tcp": [200, 40],
-  "xunit": [140, 40], "react native": [200, 70], "graphql": [320, 65], "expo": [230, 15], "vite": [262, 70],
-  "tailwind css": [190, 65], "laravel": [5, 70], "asp.net": [265, 40], "electron": [185, 40], "tls": [215, 15],
-  "c#": [270, 50], "php": [245, 45]
-};
-const pills = (list) => {
-  const ul = el("ul", "pills");
-  (list || []).forEach((name) => {
-    const li = el("li", "", name);
-    const color = TECH_COLORS[name.toLowerCase()];
-    if (color) li.style.setProperty("--bar", `hsl(${color[0]} ${color[1]}% 58%)`);
-    ul.append(li);
-  });
-  return ul;
-};
-
-// A number in the segment font, with every segment faintly lit behind it.
+// A number that counts up when it appears.
 const seg = (value, digits) => {
   const text = String(value).padStart(digits || 2, "0");
   const node = el("span", "seg", text);
-  node.dataset.ghost = text.replace(/\d/g, "8");
   node.dataset.target = value;
   return node;
+};
+const arrow = (dir) => {
+  const b = el("button", `tick tick-${dir < 0 ? "l" : "r"}`);
+  b.type = "button";
+  b.setAttribute("aria-label", s(dir < 0 ? "prevProject" : "nextProject"));
+  b.innerHTML = dir < 0
+    ? '<svg viewBox="0 0 48 10" aria-hidden="true"><path d="M47 5H2M7 1 2 5l5 4"/></svg>'
+    : '<svg viewBox="0 0 48 10" aria-hidden="true"><path d="M1 5h45M41 1l5 4-5 4"/></svg>';
+  b.addEventListener("click", () => select((current + dir + PROJECT_LIST.length) % PROJECT_LIST.length));
+  return b;
 };
 function countUp(node) {
   const target = Number(node.dataset.target);
@@ -74,79 +63,73 @@ const tablist = document.getElementById("tablist");
 const panel = document.getElementById("panel");
 let current = 0;
 
-function kindTag(p) {
-  if (p.kind !== "solo" && p.kind !== "team") return null;
-  return el("span", `kind ${p.kind}`, s(p.kind === "solo" ? "tagSolo" : "tagTeam"));
-}
-
+// The strip of project names under the showcase: the current one is centred and framed, like the
+// links carousel in the hero.
+const stripView = document.getElementById("strip-view");
 function renderTabs() {
   tablist.replaceChildren(...PROJECT_LIST.map((p, i) => {
-    const tab = el("button", "tab");
+    const tab = el("button", "tab", t(p.title));
     tab.type = "button"; tab.id = `tab-${i}`;
     tab.setAttribute("role", "tab");
     tab.setAttribute("aria-controls", "panel");
     tab.setAttribute("aria-selected", String(i === current));
     tab.tabIndex = i === current ? 0 : -1;
-    const idx = el("span", "idx", pad(i)); idx.setAttribute("aria-hidden", "true");
-    tab.append(idx, el("span", "name", t(p.title)));
-    const tag = kindTag(p); if (tag) tab.append(tag); else tab.append(el("span"));
     tab.addEventListener("click", () => select(i));
     return tab;
   }));
   panel.setAttribute("aria-labelledby", `tab-${current}`);
+  placeStrip();
 }
+function placeStrip() {
+  const tab = document.getElementById(`tab-${current}`);
+  if (tab) tablist.style.transform = `translateX(${stripView.clientWidth / 2 - (tab.offsetLeft + tab.offsetWidth / 2)}px)`;
+}
+addEventListener("resize", placeStrip);
+// arrows either side of the strip
+document.querySelector(".strip").append(arrow(-1), arrow(1));
 
+// The showcase: the screenshot floating over a lit ring, and a few HUD lines beside it. Short on
+// purpose: one sentence, one number, the stack, the code.
 function renderPanel() {
-  const p = PROJECT_LIST[current];
-  const head = el("div", "panel-head");
-  const titleWrap = el("div");
-  const meta = [t(p.role), dateText(current)].filter(Boolean).join("  ·  ");
-  titleWrap.append(el("h3", "", t(p.title)), el("div", "meta", meta));
-  const headActions = el("div", "actions");
-  if (p.code) headActions.append(link(p.code, s("viewCode"), "btn btn-main"));
-  if (p.live) headActions.append(link(p.live, s("liveDemo"), "btn"));
-  head.append(titleWrap, headActions);
+  const p = PROJECT_LIST[current], n = PROJECT_LIST.length;
 
   const shots = p.images && p.images.length ? p.images : p.image ? [p.image] : [];
-  const main = el("div", "shot");
-  const setMain = (i) => {
-    main.replaceChildren();
-    if (!shots.length) { main.textContent = s("screenshot"); return; }
-    const img = el("img"); img.src = imgSrc(shots[i]); img.alt = `${t(p.title)} ${i + 1}`; main.append(img);
-    thumbs.querySelectorAll(".thumb").forEach((b, k) => b.setAttribute("aria-current", String(k === i)));
+  const media = el("div", "show-media");
+  const shot = el("figure", "shot");
+  shot.style.margin = "0";
+  const dots = el("div", "dots");
+  const setShot = (k) => {
+    shot.replaceChildren();
+    if (!shots.length) { shot.classList.add("empty"); shot.append(el("span", "hud", s("screenshot"))); return; }
+    const img = el("img"); img.src = imgSrc(shots[k]); img.alt = `${t(p.title)} ${k + 1}`; shot.append(img);
+    dots.querySelectorAll(".dot").forEach((d, j) => d.setAttribute("aria-current", String(j === k)));
   };
-  const thumbs = el("div", "thumbs");
-  if (shots.length > 1) shots.forEach((src, i) => {
-    const b = el("button", "thumb"); b.type = "button"; b.setAttribute("aria-label", `${t(p.title)} ${i + 1}`);
-    const img = el("img"); img.src = imgSrc(src); img.alt = ""; img.loading = "lazy"; b.append(img);
-    b.addEventListener("click", () => setMain(i));
-    thumbs.append(b);
+  if (shots.length > 1) shots.forEach((src, k) => {
+    const d = el("button", "dot"); d.type = "button"; d.setAttribute("aria-label", `${t(p.title)} ${k + 1}`);
+    d.addEventListener("click", () => setShot(k));
+    dots.append(d);
   });
-  setMain(0);
+  setShot(0);
+  media.append(shot, dots);
 
-  const left = el("div", "prose");
-  const details = t(p.details);
-  (details && details.length ? details : [t(p.description) || ""]).forEach((para) => left.append(el("p", "", para)));
-  const highlights = t(p.highlights);
-  if (highlights && highlights.length) {
-    left.append(el("h4", "sub-h", s("highlights")));
-    const ul = el("ul", "highlights");
-    highlights.forEach((h) => ul.append(el("li", "", h)));
-    left.append(ul);
-  }
-
-  const side = el("div", "side");
-  const row = (label, content, cls) => { const r = el("div", "row " + (cls || "")); r.append(el("div", "label", label), content); return r; };
+  const info = el("div", "show-info");
+  const kind = p.kind === "solo" ? s("tagSolo") : p.kind === "team" ? s("tagTeam") : "";
+  info.append(el("span", "hud", [`${pad(current)} / ${String(n).padStart(2, "0")}`, kind, dateText(current)].filter(Boolean).join("   ·   ")));
+  info.append(el("h3", "show-title", t(p.title)));
+  info.append(el("p", "show-desc", t(p.description) || ""));
   if (p.stat) {
-    const box = el("div"); const n = seg(p.stat.value, 2); box.append(n, el("div", "what", t(p.stat.label)));
-    side.append(row(s("factNumber"), box, "stat"));
-    countUp(n);
+    const stat = el("div", "show-stat"); const num = seg(p.stat.value, 2);
+    stat.append(num, el("span", "what", t(p.stat.label)));
+    info.append(stat);
+    countUp(num);
   }
-  if (p.tech && p.tech.length) side.append(row(s("factStack"), pills(p.tech)));
+  if (p.tech && p.tech.length) info.append(el("p", "hud show-tech", p.tech.join("  ·  ")));
+  const actions = el("p", "actions");
+  if (p.code) actions.append(link(p.code, s("viewCode"), "btn btn-main"));
+  if (p.live) actions.append(link(p.live, s("liveDemo"), "btn"));
+  if (actions.childNodes.length) info.append(actions);
 
-  const cols = el("div", "panel-cols");
-  cols.append(left, side);
-  panel.replaceChildren(head, main, thumbs, cols);
+  panel.replaceChildren(media, info);
 }
 
 function select(i, { focus = false, updateHash = true } = {}) {

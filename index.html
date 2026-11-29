@@ -60,25 +60,32 @@
   <section id="projects" class="section">
     <div class="wrap">
       <div class="section-head">
-        <h2 data-i18n="selectedWork"></h2>
-        <span class="mono muted" id="projects-count"></span>
+        <div>
+          <span class="hud kicker">01 — <span data-i18n="selectedWork"></span></span>
+          <h2 data-i18n="navProjects"></h2>
+        </div>
+        <span class="hud" id="projects-count"></span>
       </div>
-      <div class="workbench">
-        <div class="tablist" role="tablist" aria-orientation="vertical" id="tablist" aria-label="Projects"></div>
-        <div class="panel" role="tabpanel" id="panel" tabindex="0"></div>
+      <!-- one project at a time; the strip below picks which -->
+      <div class="show" role="tabpanel" id="panel" tabindex="-1"></div>
+      <div class="strip">
+        <div class="carousel" id="strip-view">
+          <div class="car-track" role="tablist" aria-orientation="horizontal" id="tablist" data-i18n-label="navProjects"></div>
+        </div>
       </div>
     </div>
   </section>
 
   <section id="about" class="section">
-    <div class="wrap two-col">
-      <div>
-        <h2 data-i18n="aboutTitle"></h2>
-        <p data-i18n="aboutP1"></p>
-        <p data-i18n="aboutP2"></p>
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <span class="hud kicker">02 — <span data-i18n="skillsTitle"></span></span>
+          <h2 data-i18n="aboutTitle"></h2>
+        </div>
       </div>
-      <div>
-        <h2 data-i18n="skillsTitle"></h2>
+      <div class="about-grid">
+        <p class="about-text" data-i18n="aboutShort"></p>
         <dl class="skills" id="skills"></dl>
       </div>
     </div>
@@ -86,11 +93,11 @@
 
   <section id="contact" class="section contact">
     <div class="wrap">
+      <span class="hud kicker">03 — <span data-i18n="navContact"></span></span>
       <h2 data-i18n="contactTitle"></h2>
       <p><a class="email" href="mailto:zackaryouirzane@gmail.com">zackaryouirzane@gmail.com</a></p>
       <p class="actions">
-        <a class="btn btn-main" href="#projects" data-i18n="viewProjects"></a>
-        <a class="btn" href="resume-en.pdf" data-resume data-i18n="resume"></a>
+        <a class="btn btn-main" href="resume-en.pdf" data-resume data-i18n="resume"></a>
         <a class="btn" href="https://github.com/Gothrick" rel="noopener">GitHub</a>
       </p>
     </div>
@@ -100,7 +107,7 @@
 
 <footer class="footer">
   <div class="wrap footer-inner">
-    <div class="footer-links mono">
+    <div class="footer-links hud">
       <a href="mailto:zackaryouirzane@gmail.com">Email</a>
       <a href="https://github.com/Gothrick" rel="noopener">GitHub</a>
       <a href="resume-en.pdf" data-resume data-i18n="resumeShort"></a>
