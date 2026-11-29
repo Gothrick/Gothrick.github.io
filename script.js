@@ -214,6 +214,10 @@ document.querySelectorAll("[data-lang]").forEach((b) => b.addEventListener("clic
 
 document.getElementById("year").textContent = new Date().getFullYear();
 tick(); setInterval(tick, reducedMotion ? 30000 : 1000);
+// The bar is see-through over the hero and turns frosted once the page scrolls.
+const nav = document.querySelector(".nav");
+const navState = () => nav.classList.toggle("scrolled", scrollY > 24);
+addEventListener("scroll", navState, { passive: true }); navState();
 applyLang();
 syncFromHash();
 
