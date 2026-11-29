@@ -191,18 +191,57 @@ function renderPanel() {
   const shot = el("figure", "shot");
   shot.style.margin = "0";
   const dots = el("div", "dots");
-  const setShot = (k) => {
+  let cur = 0, img = null;
+  // dir: where the new image slides in from (1 = from the right, -1 = from the left, 0 = no slide)
+  const setShot = (k, dir = 0) => {
     shot.replaceChildren();
     if (!shots.length) { shot.classList.add("empty"); shot.append(el("span", "hud", s("screenshot"))); return; }
-    const img = el("img"); img.src = imgSrc(shots[k]); img.alt = `${t(p.title)} ${k + 1}`; shot.append(img);
-    dots.querySelectorAll(".dot").forEach((d, j) => d.setAttribute("aria-current", String(j === k)));
+    cur = (k + shots.length) % shots.length;
+    img = el("img"); img.src = imgSrc(shots[cur]); img.alt = `${t(p.title)} ${cur + 1}`; img.draggable = false;
+    shot.append(img);
+    if (dir && !reducedMotion) img.animate([{ transform: `translateX(${dir * 70}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 380, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)" });
+    dots.querySelectorAll(".dot").forEach((d, j) => d.setAttribute("aria-current", String(j === cur)));
   };
   if (shots.length > 1) shots.forEach((src, k) => {
     const d = el("button", "dot"); d.type = "button"; d.setAttribute("aria-label", `${t(p.title)} ${k + 1}`);
-    d.addEventListener("click", () => setShot(k));
+    d.addEventListener("click", () => setShot(k, Math.sign(k - cur)));
     dots.append(d);
   });
   setShot(0);
+
+  // Drag or swipe the screenshot sideways to go through the images; it loops round past the last one.
+  if (shots.length > 1) {
+    shot.classList.add("swipe");
+    let start = null, dragging = false, acc = 0, idle = 0;
+    const step = (dir) => setShot(cur + dir, dir);
+    shot.addEventListener("pointerdown", (e) => { if (e.button === 0) { start = e.clientX; dragging = false; } });
+    shot.addEventListener("pointermove", (e) => {
+      if (start === null) return;
+      const dx = e.clientX - start;
+      if (!dragging && Math.abs(dx) < 6) return;
+      if (!dragging) { dragging = true; shot.setPointerCapture(e.pointerId); shot.classList.add("dragging"); }
+      img.style.transform = `translateX(${dx}px)`;
+      img.style.opacity = String(Math.max(0.35, 1 - Math.abs(dx) / 500));
+    });
+    const release = (e) => {
+      if (start === null) return;
+      const dx = e.clientX - start;
+      start = null;
+      if (!dragging) return;
+      shot.classList.remove("dragging");
+      if (Math.abs(dx) > 50) step(dx < 0 ? 1 : -1);
+      else { img.style.transform = ""; img.style.opacity = ""; }
+    };
+    shot.addEventListener("pointerup", release);
+    shot.addEventListener("pointercancel", release);
+    // sideways scrolling on a trackpad flips through them too
+    shot.addEventListener("wheel", (e) => {
+      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+      e.preventDefault();
+      acc += e.deltaX;
+      if (Math.abs(acc) > 60 && !idle) { step(acc > 0 ? 1 : -1); acc = 0; idle = setTimeout(() => { idle = 0; }, 320); }
+    }, { passive: false });
+  }
   media.append(shot, dots);
 
   const info = el("div", "show-info");
