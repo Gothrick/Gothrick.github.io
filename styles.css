@@ -74,6 +74,8 @@ p { margin: 0 0 0.8rem; }
 .stage i:nth-child(2) { top: 9%; width: 62%; height: 62%; border: 1px solid rgba(255, 255, 255, 0.9);
   background: radial-gradient(closest-side, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0)); box-shadow: 0 0 24px rgba(255, 255, 255, 0.8); }
 .stage i:nth-child(3) { top: 17%; width: 34%; height: 34%; border: 1px solid rgba(255, 255, 255, 0.75); background: rgba(255, 255, 255, 0.25); }
+/* the CSS room is only the fallback; with WebGL the room is rendered in 3D */
+.has-particles .sky, .has-particles .stage { display: none; }
 .hero canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 .tick { position: absolute; top: 50%; width: 46px; height: 1px; background: rgba(255, 255, 255, 0.95); box-shadow: 0 0 6px rgba(255, 255, 255, 0.9); }
 .tick-l { left: 32px; } .tick-r { right: 32px; }
