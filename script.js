@@ -199,7 +199,9 @@ function applyLang() {
   document.documentElement.lang = lang;
   document.querySelectorAll("[data-i18n]").forEach((n) => { n.textContent = s(n.dataset.i18n); });
   document.querySelectorAll("[data-i18n-html]").forEach((n) => { n.innerHTML = s(n.dataset.i18nHtml); });
+  document.querySelectorAll("[data-i18n-label]").forEach((n) => n.setAttribute("aria-label", s(n.dataset.i18nLabel)));
   document.querySelectorAll("[data-lang]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
+  if (window.placeCarousel) placeCarousel();
   // The résumé comes in both languages: the link follows the language of the page.
   document.querySelectorAll("[data-resume]").forEach((a) => { a.href = lang === "fr" ? "resume.pdf" : "resume-en.pdf"; });
   const n = PROJECT_LIST.length;
@@ -211,6 +213,37 @@ document.querySelectorAll("[data-lang]").forEach((b) => b.addEventListener("clic
   try { localStorage.setItem("lang", lang); } catch (e) {}
   applyLang();
 }));
+
+// Hero links carousel. The centred link is the active one. Clicking a side link (or an arrow) slides it
+// to the centre; clicking the centred link follows it. Tabbing through the links centres each in turn.
+(function carousel() {
+  const car = document.getElementById("carousel");
+  if (!car) return;
+  const track = car.querySelector(".car-track");
+  const items = [...track.children];
+  let active = Math.max(0, items.findIndex((li) => li.classList.contains("on")));
+  let pointing = false;
+  const place = () => {
+    items.forEach((li, i) => li.classList.toggle("on", i === active));
+    const li = items[active];
+    track.style.transform = `translateX(${car.clientWidth / 2 - (li.offsetLeft + li.offsetWidth / 2)}px)`;
+  };
+  const go = (i) => { active = (i + items.length) % items.length; place(); };
+  items.forEach((li, i) => {
+    const a = li.querySelector("a");
+    a.addEventListener("pointerdown", () => { pointing = true; });
+    a.addEventListener("click", (e) => { pointing = false; if (i !== active) { e.preventDefault(); go(i); } });
+    a.addEventListener("focus", () => { if (!pointing && i !== active) go(i); });
+  });
+  document.querySelectorAll("[data-car]").forEach((b) => b.addEventListener("click", () => go(active + Number(b.dataset.car))));
+  addEventListener("keydown", (e) => {
+    if (scrollY > innerHeight * 0.5 || e.target.closest("input,textarea,[role=tablist]")) return;
+    if (e.key === "ArrowRight") go(active + 1);
+    else if (e.key === "ArrowLeft") go(active - 1);
+  });
+  addEventListener("resize", place);
+  window.placeCarousel = place;
+})();
 
 document.getElementById("year").textContent = new Date().getFullYear();
 tick(); setInterval(tick, reducedMotion ? 30000 : 1000);

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Zackary Ouirzane — Developer</title>
 <meta name="description" content="Portfolio of Zackary Ouirzane, a computer science technology student seeking a software development internship in spring 2027 and a developer job afterwards.">
-<meta name="theme-color" content="#E3E6E9">
+<meta name="theme-color" content="#8E97A1">
 <script type="importmap">
 { "imports": { "three": "./vendor/three/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }
 </script>
@@ -38,13 +38,22 @@
     <div class="sky" aria-hidden="true"></div>
     <div class="stage" aria-hidden="true"><i></i><i></i><i></i></div>
     <canvas id="storm" aria-hidden="true"></canvas>
-    <span class="tick tick-l" aria-hidden="true"></span>
-    <span class="tick tick-r" aria-hidden="true"></span>
+    <button type="button" class="tick tick-l" data-car="-1" data-i18n-label="carPrev"><svg viewBox="0 0 48 10" aria-hidden="true"><path d="M47 5H2M7 1 2 5l5 4"/></svg></button>
+    <button type="button" class="tick tick-r" data-car="1" data-i18n-label="carNext"><svg viewBox="0 0 48 10" aria-hidden="true"><path d="M1 5h45M41 1l5 4-5 4"/></svg></button>
     <h1 class="sr-only">Zackary Ouirzane</h1>
     <div class="hero-foot">
-      <span class="mono" data-i18n="tagline"></span>
-      <a class="btn" href="#projects" data-i18n="viewProjects"></a>
-      <a class="mono hero-resume" href="resume-en.pdf" data-resume data-i18n="resume"></a>
+      <span class="hud" data-i18n="tagline"></span>
+      <!-- links carousel: the centred link is framed; the others sit to the sides, fading out -->
+      <nav class="carousel" id="carousel" data-i18n-label="carLabel">
+        <ul class="car-track">
+          <li><a href="mailto:zackaryouirzane@gmail.com" data-i18n="emailLink"></a></li>
+          <li><a href="https://github.com/Gothrick" rel="noopener">GitHub</a></li>
+          <li class="on"><a href="#projects" data-i18n="navProjects"></a></li>
+          <li><a href="resume-en.pdf" data-resume data-i18n="resumeShort"></a></li>
+          <li><a href="#about" data-i18n="navAbout"></a></li>
+        </ul>
+      </nav>
+      <span class="hud hero-scroll" data-i18n="scrollHint"></span>
     </div>
   </section>
 

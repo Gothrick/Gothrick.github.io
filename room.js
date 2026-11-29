@@ -59,8 +59,8 @@ export function buildRoom(mist) {
       float on = step(0.5, hash(cell + 3.0));
       vec2 size = vec2(0.28 + 0.15 * hash(cell + 7.0), 0.22);
       vec2 d = abs(f - 0.5) - size;
-      float panel = on * (1.0 - smoothstep(-0.12, 0.2, max(d.x, d.y)));
-      c += vec3(0.05, 0.055, 0.06) * panel * smoothstep(-2.0, 2.0, y) * (1.0 - smoothstep(9.0, 16.0, y));
+      float panel = on * (1.0 - smoothstep(-0.03, 0.06, max(d.x, d.y)));
+      c += vec3(0.07, 0.075, 0.08) * panel * smoothstep(-2.0, 2.0, y) * (1.0 - smoothstep(9.0, 16.0, y));
       // streaks running down the glass, and its own faint texture
       c *= 0.94 + 0.1 * noise(vec2(a * 120.0, y * 0.06)) + 0.03 * fbm(vec2(a * 18.0, y * 0.8));
       // darker toward the edges of the view
@@ -115,6 +115,39 @@ export function buildRoom(mist) {
     void main() { float r = length(vL.xz); float k = 1.0 - abs(r - 9.0) / 1.5; gl_FragColor = vec4(vec3(0.55 + k * 0.9), 1.0); }`));
   ceiling.position.y = 12;
   room.add(wall, floor, ceiling);
+
+  // the glass enclosure: a ring of curved glass panes standing on the platform, seen from the inside
+  // behind the logo. Clear in the middle, reflective toward its edges, with crisp reflections of the
+  // light strips, thin seams between panes with a bright bevel, and faint smudges.
+  const glass = new THREE.Mesh(new THREE.CylinderGeometry(9.0, 9.0, 13, 256, 1, true), mat(`
+    void main() {
+      vec3 n = normalize(vec3(vW.x, 0.0, vW.z));
+      vec3 V = normalize(cameraPosition - vW);
+      float facing = abs(dot(V, n));
+      float fres = 0.04 + 0.96 * pow(1.0 - facing, 5.0);
+      float a = atan(vW.x, vW.z), y = vL.y;          // y from -6.5 (floor) to 6.5
+      // panes and seams
+      float pane = a * 9.0 / 6.2831853;
+      float fp = fract(pane), ed = min(fp, 1.0 - fp);
+      float seam = 1.0 - smoothstep(0.0, 0.006, ed);
+      float bevel = (1.0 - smoothstep(0.006, 0.012, ed)) - seam;
+      // reflected light strips: sharp-edged, slightly different on every pane
+      float h = fract(sin(floor(pane) * 91.7) * 4375.85);
+      float strip = smoothstep(0.012, 0.0, abs(fp - (0.25 + 0.5 * h))) * smoothstep(-6.0, -3.0, y) * (1.0 - smoothstep(2.0, 5.5, y));
+      float strip2 = smoothstep(0.004, 0.0, abs(fp - (0.31 + 0.5 * h))) * 0.6 * smoothstep(-6.0, -2.0, y) * (1.0 - smoothstep(1.0, 4.0, y));
+      // the platform's lit edge, mirrored low in the glass, and a highlight along the top rim
+      float low = exp(-pow((y + 6.1) / 0.08, 2.0)) + 0.35 * exp(-pow((y + 5.2) / 0.5, 2.0));
+      float topRim = exp(-pow((y - 6.4) / 0.06, 2.0));
+      float smudge = 0.75 + 0.5 * fbm(vec2(a * 14.0, y * 0.9));
+      vec3 tint = vec3(0.86, 0.94, 0.97);
+      vec3 col = tint * (strip * 0.9 + strip2 * 0.6 + low * 1.1 + topRim * 0.8 + bevel * 0.55) + tint * fres * 0.5 * smudge;
+      col -= vec3(0.2) * seam;
+      float alpha = clamp(0.04 + fres * 0.5 * smudge + strip * 0.35 + strip2 * 0.2 + low * 0.55 + topRim * 0.45 + bevel * 0.3 + seam * 0.3, 0.0, 0.9);
+      gl_FragColor = vec4(col, alpha);
+    }`, { transparent: true, depthWrite: false, side: THREE.BackSide }));
+  glass.position.y = -2.75 + 6.5;
+  glass.renderOrder = 3;
+  room.add(glass);
 
   // fine dust hanging in the air, drifting slowly
   const n = 1400, d = new Float32Array(n * 3), s = new Float32Array(n);
