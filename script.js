@@ -365,8 +365,7 @@ document.querySelectorAll("[data-lang]").forEach((b) => b.addEventListener("clic
 
 // LinkedIn appears in Contacts once its address is set in i18n.js.
 if (typeof LINKEDIN_URL === "string" && LINKEDIN_URL) {
-  const li = document.getElementById("linkedin");
-  li.href = LINKEDIN_URL; li.hidden = false;
+  document.querySelectorAll("[data-linkedin]").forEach((a) => { a.href = LINKEDIN_URL; a.hidden = false; });
 }
 // The bar is see-through over the hero and turns frosted once the page scrolls.
 const nav = document.querySelector(".nav");

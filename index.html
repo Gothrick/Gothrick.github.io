@@ -45,6 +45,11 @@
       <h1>Zackary Ouirzane</h1>
       <p class="hero-role" data-i18n="heroRole"></p>
       <p class="hud hero-fact" data-i18n="heroFact"></p>
+      <!-- the recruiter's goal, visible at once -->
+      <p class="hero-actions">
+        <a class="btn btn-main" href="resume-en.pdf" data-resume data-i18n="resumeDownload"></a>
+        <a class="text-link" href="" data-linkedin rel="noopener" hidden>LinkedIn</a>
+      </p>
     </div>
     <div class="hero-foot">
       <span class="hud" data-i18n="heroPlace"></span>
@@ -65,10 +70,7 @@
   <section id="projects" class="section">
     <div class="wrap">
       <div class="section-head">
-        <div>
-          <span class="hud kicker">01 — <span data-i18n="selectedWork"></span></span>
-          <h2 data-i18n="navProjects"></h2>
-        </div>
+        <h2 data-i18n="navProjects"></h2>
         <span class="hud" id="projects-count"></span>
       </div>
       <!-- one project at a time; the strip below picks which -->
@@ -84,10 +86,7 @@
   <section id="about" class="section">
     <div class="wrap">
       <div class="section-head">
-        <div>
-          <span class="hud kicker">02 — <span data-i18n="skillsTitle"></span></span>
-          <h2 data-i18n="aboutTitle"></h2>
-        </div>
+        <h2 data-i18n="aboutTitle"></h2>
       </div>
       <div class="about-grid">
         <p class="about-text" data-i18n="aboutShort"></p>
@@ -102,7 +101,7 @@
       <p><a class="email" href="mailto:zackaryouirzane@gmail.com">zackaryouirzane@gmail.com</a></p>
       <p class="contact-links hud">
         <a href="resume-en.pdf" data-resume data-i18n="resume"></a>
-        <a href="" id="linkedin" rel="noopener" hidden>LinkedIn</a>
+        <a href="" data-linkedin rel="noopener" hidden>LinkedIn</a>
       </p>
     </div>
   </section>

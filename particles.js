@@ -250,7 +250,8 @@ function start(renderer) {
     sword.rotation.y = Math.sin(t * 0.25) * 0.55;
     sword.rotation.x = 0.04 + Math.sin(t * 0.17) * 0.05;
     sword.rotation.z = Math.sin(t * 0.11) * 0.02;
-    sword.position.y = (0.75 + Math.sin(t * 0.45) * 0.08) * scale;
+    // on phones the name and résumé button sit under the logo, so it floats higher
+    sword.position.y = ((small ? 1.75 : 0.75) + Math.sin(t * 0.45) * 0.08) * scale;
     sword.updateMatrixWorld();
     // reflection: the sword mirrored in the pedestal's surface
     const h = FLOOR_Y * scale;
