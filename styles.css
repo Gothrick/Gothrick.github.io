@@ -140,9 +140,12 @@ h2 { font-family: var(--logo); font-size: clamp(1.7rem, 4.2vw, 3.1rem); line-hei
 .show-info .hud { display: block; margin-bottom: 18px; opacity: 0.9; }
 .show-title { font-family: var(--logo); font-size: clamp(1.5rem, 3vw, 2.4rem); line-height: 1.04; letter-spacing: -0.02em; text-transform: uppercase; color: var(--white); margin-bottom: 18px; }
 .show-desc { font-size: 1.04rem; color: var(--body); max-width: 34ch; margin-bottom: 28px; }
-.show-stat { display: flex; align-items: baseline; gap: 14px; margin-bottom: 26px; }
+.show-stat { display: flex; align-items: center; gap: 16px; margin-bottom: 22px; }
 .show-stat .seg { font-size: clamp(2rem, 4vw, 3rem); }
-.show-stat .what { font: 400 0.66rem var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--soft); max-width: 22ch; line-height: 1.5; }
+.show-stat .what { font: 400 0.66rem var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--soft); max-width: 34ch; line-height: 1.6; }
+.show-facts { list-style: none; margin: 0 0 26px; padding: 0; color: var(--text); font-size: 0.95rem; }
+.show-facts li { position: relative; padding: 5px 0 5px 22px; }
+.show-facts li::before { content: ""; position: absolute; left: 0; top: 50%; width: 10px; height: 1px; background: #fff; box-shadow: 0 0 6px rgba(255, 255, 255, 0.7); }
 .show-tech { color: var(--soft); margin-bottom: 30px; line-height: 2; }
 
 .strip { position: relative; margin-top: 120px; padding-inline: 80px; }

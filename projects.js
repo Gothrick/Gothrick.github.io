@@ -15,8 +15,11 @@
 //   live         Link to a live demo (leave out if there isn't one)
 //   repo         "owner/name" on GitHub. If set, the real last-updated date is shown
 //   updated      Fallback text if `repo` is not set, e.g. "Spring 2026"
-//   stat         The one number that sells the project, shown in the glowing digits:
+//   stat         The one number that sells the project, shown large. Pick something anyone
+//                understands (features, apps, commands), not test counts:
 //                { value: 12, label: { en: "what it counts", fr: "..." } }
+//   facts        Up to three short feature lines shown under the number:
+//                { en: ["...", "..."], fr: ["...", "..."] }
 //   role         Your part in it, shown in the pop-up, e.g. "Solo project"
 //   kind         "solo" or "team": shown as a small tag on the card's screenshot
 //
@@ -39,7 +42,11 @@ const PROJECTS = [
     },
     tech: ["PHP", "Laravel", "React", "Vite", "Tailwind CSS", "SQLite"],
     image: "images/sheet-happens-character-sheet.jpg",
-    stat: { value: 558, label: { en: "automated checks that the code works", fr: "vérifications automatiques du code" } },
+    stat: { value: 8, label: { en: "guided creation steps, every stat calculated for you", fr: "étapes de création guidées, chaque statistique calculée pour vous" } },
+    facts: {
+      en: ["Player's Handbook rules enforced on the server", "Full accounts: secure sign-in, saved theme and language", "Level-up from 1 to 5, in English and French"],
+      fr: ["Règles du Player's Handbook appliquées côté serveur", "Comptes complets : connexion sécurisée, thème et langue mémorisés", "Montée de niveau de 1 à 5, en anglais et en français"]
+    },
     kind: "team",
     role: { en: "Team project", fr: "Projet d'équipe" },
     code: "https://github.com/Gothrick/Dnd_Character_Creater",
@@ -85,7 +92,11 @@ const PROJECTS = [
     },
     tech: ["React", "React Native", "Electron", "Laravel", "GraphQL", "Docker"],
     image: "images/wirechat-workspace.jpg",
-    stat: { value: 2674, label: { en: "passing tests across the web, mobile, desktop and shared code", fr: "tests réussis pour le web, le mobile, le bureau et le code partagé" } },
+    stat: { value: 3, label: { en: "apps on one live API: web, desktop and mobile", fr: "applications sur une même API en direct : web, bureau et mobile" } },
+    facts: {
+      en: ["Friends, direct messages, servers and channels", "Replies, emoji reactions, up to 4 chats side by side", "Light and dark themes, secure (TLS) infrastructure"],
+      fr: ["Amis, messages privés, serveurs et canaux", "Réponses, réactions par émoji, jusqu'à 4 discussions côte à côte", "Thèmes clair et sombre, infrastructure sécurisée (TLS)"]
+    },
     kind: "team",
     role: { en: "Team project", fr: "Projet d'équipe" },
     code: "https://github.com/Gothrick/WireChat",
@@ -133,7 +144,11 @@ const PROJECTS = [
     },
     tech: ["C#", ".NET 8", "TCP", "xUnit"],
     image: "images/http-server-home.jpg",
-    stat: { value: 27, label: { en: "automated checks, on a server built with no framework", fr: "vérifications automatiques, sur un serveur sans framework" } },
+    stat: { value: 0, label: { en: "frameworks: every request parsed by hand", fr: "framework : chaque requête analysée à la main" } },
+    facts: {
+      en: ["Static files, forms, cookies and sessions", "Gzip and Brotli compression", "Protected against path traversal and HTML injection"],
+      fr: ["Fichiers statiques, formulaires, cookies et sessions", "Compression Gzip et Brotli", "Protégé contre la traversée de chemin et l'injection HTML"]
+    },
     kind: "solo",
     role: { en: "Group lab, then reworked on my own", fr: "Laboratoire d'équipe, puis retravaillé seul" },
     code: "https://github.com/Gothrick/C-_HTTP_Server",
@@ -176,6 +191,10 @@ const PROJECTS = [
     tech: ["Python", "Git", "pytest"],
     image: "images/pygit-demo.jpg",
     stat: { value: 12, label: { en: "Git commands rebuilt from scratch", fr: "commandes Git réécrites de zéro" } },
+    facts: {
+      en: ["Same files on disk as real Git: passes git fsck --strict", "Reads commits written by real Git", "Safe checkout that never overwrites unsaved work"],
+      fr: ["Mêmes fichiers sur disque que Git : passe git fsck --strict", "Lit les commits écrits par le vrai Git", "Checkout sécuritaire qui n'écrase jamais le travail non enregistré"]
+    },
     kind: "solo",
     role: { en: "Solo project", fr: "Projet personnel" },
     code: "https://github.com/Gothrick/pygit-ZO",
@@ -217,7 +236,11 @@ const PROJECTS = [
     },
     tech: ["Python", "Blockchain", "ECDSA", "HTTP", "pytest"],
     image: "images/pychain-demo.jpg",
-    stat: { value: 91, label: { en: "automated checks that the code works", fr: "vérifications automatiques du code" } },
+    stat: { value: 0, label: { en: "trust between nodes: every block is re-checked", fr: "confiance entre les nœuds : chaque bloc est revérifié" } },
+    facts: {
+      en: ["Payments signed with ECDSA, double spends blocked", "Proof-of-work mining", "Nodes sync over HTTP and settle forks on their own"],
+      fr: ["Paiements signés avec ECDSA, doubles dépenses bloquées", "Minage par preuve de travail", "Les nœuds se synchronisent par HTTP et règlent les bifurcations seuls"]
+    },
     kind: "solo",
     role: { en: "Solo project", fr: "Projet personnel" },
     code: "https://github.com/Gothrick/pychain-ZO",

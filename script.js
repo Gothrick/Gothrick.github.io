@@ -250,10 +250,17 @@ function renderPanel() {
   info.append(el("h3", "show-title", t(p.title)));
   info.append(el("p", "show-desc", t(p.description) || ""));
   if (p.stat) {
-    const stat = el("div", "show-stat"); const num = seg(p.stat.value, 2);
+    const stat = el("div", "show-stat"); const num = seg(p.stat.value, 1);
     stat.append(num, el("span", "what", t(p.stat.label)));
     info.append(stat);
     countUp(num);
+  }
+  // what it does, in a few words each
+  const facts = t(p.facts);
+  if (facts && facts.length) {
+    const ul = el("ul", "show-facts");
+    facts.slice(0, 3).forEach((f) => ul.append(el("li", "", f)));
+    info.append(ul);
   }
   if (p.tech && p.tech.length) info.append(el("p", "hud show-tech", p.tech.join("  ·  ")));
   const actions = el("p", "actions");
