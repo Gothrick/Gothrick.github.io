@@ -128,10 +128,7 @@ h2 { font-family: var(--logo); font-size: clamp(1.7rem, 4.2vw, 3.1rem); line-hei
 .show-media:hover .shot { transform: perspective(1400px) rotateY(0deg); }
 .shot img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
 .shot.empty { display: grid; place-items: center; }
-/* the lit ring under the screenshot, like the pedestal in the hero */
-.show-media::after { content: ""; position: absolute; left: 6%; right: 6%; bottom: -46px; height: 34px; border-radius: 50%; pointer-events: none;
-  border: 1px solid rgba(255, 255, 255, 0.55); box-shadow: 0 0 18px rgba(255, 255, 255, 0.25), inset 0 0 18px rgba(255, 255, 255, 0.12); }
-.dots { position: absolute; left: 0; right: 0; bottom: -88px; display: flex; justify-content: center; gap: 6px; }
+.dots { position: absolute; left: 0; right: 0; bottom: -56px; display: flex; justify-content: center; gap: 6px; }
 .dot { all: unset; cursor: pointer; width: 22px; height: 12px; display: grid; place-items: center; }
 .dot::before { content: ""; width: 16px; height: 1px; background: rgba(255, 255, 255, 0.4); transition: background 0.2s, box-shadow 0.2s; }
 .dot[aria-current="true"]::before { background: #fff; box-shadow: 0 0 6px rgba(255, 255, 255, 0.8); }
@@ -179,7 +176,7 @@ h2 { font-family: var(--logo); font-size: clamp(1.7rem, 4.2vw, 3.1rem); line-hei
 @media (prefers-reduced-motion: reduce) { .shot { transition: none; } }
 
 @media (max-width: 900px) {
-  .show { grid-template-columns: 1fr; gap: 110px; }
+  .show { grid-template-columns: 1fr; gap: 84px; }
   .shot { transform: none; }
   .about-grid { grid-template-columns: 1fr; gap: 48px; }
 }
