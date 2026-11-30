@@ -144,7 +144,7 @@ const PROJECTS = [
     },
     tech: ["C#", ".NET 8", "TCP", "xUnit"],
     image: "images/http-server-home.jpg",
-    stat: { value: 27, label: { en: "xUnit tests on parsing, compression, sessions and security", fr: "tests xUnit sur l'analyse, la compression, les sessions et la sécurité" } },
+    stat: { value: 0, label: { en: "frameworks: every request parsed by hand", fr: "framework : chaque requête analysée à la main" } },
     facts: {
       en: ["Static files, forms, cookies and sessions", "Gzip and Brotli compression", "Protected against path traversal and HTML injection"],
       fr: ["Fichiers statiques, formulaires, cookies et sessions", "Compression Gzip et Brotli", "Protégé contre la traversée de chemin et l'injection HTML"]
