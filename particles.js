@@ -31,7 +31,8 @@ if (renderer) start(renderer);
 function start(renderer) {
   hero.classList.add("has-particles");
   const small = innerWidth < 760;
-  const S = small ? 240 : 512, COUNT = S * S;
+  // particle count: 768² ≈ 590,000 on desktop, 384² ≈ 147,000 on phones, so the surface closes up with no gaps
+  const S = small ? 384 : 768, COUNT = S * S;
   const floatOK = renderer.extensions.has("EXT_color_buffer_float");
   const type = floatOK ? THREE.FloatType : THREE.HalfFloatType;
 
@@ -120,7 +121,7 @@ function start(renderer) {
   pg.setAttribute("aSeed", new THREE.BufferAttribute(seeds, 1));
   const shared = { tPos: { value: posA.texture }, tTgt: { value: tgtTex }, uSize: { value: 1 }, uFloor: { value: FLOOR_Y } };
   const pointsMaterial = (reflect) => new THREE.ShaderMaterial({
-    uniforms: shared, defines: reflect ? { REFLECT: 1 } : {}, transparent: reflect, depthWrite: !reflect, alphaToCoverage: !reflect,
+    uniforms: shared, defines: reflect ? { REFLECT: 1 } : {}, transparent: reflect, depthWrite: !reflect,
     vertexShader: `
       attribute vec2 aRef; attribute vec3 aNormal; attribute float aShine; attribute float aSeed;
       uniform sampler2D tPos, tTgt; uniform float uSize, uFloor;
@@ -174,16 +175,15 @@ function start(renderer) {
         // grains on the far side of a solid surface are hidden, like back faces of a mesh; without this
         // they show through the gaps between front grains as salt-and-pepper noise
         float hidden = (1.0 - dust) * step(dot(n, V), -0.05);
-        gl_PointSize = uSize * (0.75 + 0.5 * aSeed) * (1.0 - dust * 0.3) * (1.0 - hidden) / -mv.z;
+        gl_PointSize = uSize * (0.9 + 0.2 * aSeed) * (1.0 - dust * 0.3) * (1.0 - hidden) / -mv.z;
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: `
       varying vec3 vCol; varying float vAlpha;
       void main() {
-        // round grains with a soft rim; with multisampling the rim is smoothed instead of jagged
-        float d = length(gl_PointCoord - 0.5);
-        if (d > 0.5) discard;
-        gl_FragColor = vec4(vCol, vAlpha * (1.0 - smoothstep(0.36, 0.5, d)));
+        // solid round grains: no soft rim, so nothing behind shows through between them
+        if (length(gl_PointCoord - 0.5) > 0.5) discard;
+        gl_FragColor = vec4(vCol, vAlpha);
       }`,
   });
   const sword = new THREE.Points(pg, pointsMaterial(false));
@@ -240,7 +240,7 @@ function start(renderer) {
     camera.lookAt(0, -0.1 * scale, 0);
     // fine grains: they read as particles up close and as a solid from afar
     // grain size: just big enough that the front surface closes up with no gaps showing through
-    shared.uSize.value = (small ? 48 : 38) * dpr * scale * (H / 900);
+    shared.uSize.value = (small ? 40 : 32) * dpr * scale * (H / 900);
     dustMat.uniforms.uSize.value = 40 * dpr * scale * (H / 900);
   }
 
