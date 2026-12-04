@@ -44,7 +44,8 @@ function start(renderer) {
     const seed = Math.random();
     tgtData.set([model.pos[i * 3], model.pos[i * 3 + 1], model.pos[i * 3 + 2], seed], i * 4);
     if (reduced) startData.set(tgtData.subarray(i * 4, i * 4 + 4), i * 4);
-    else startData.set([model.pos[i * 3] + (Math.random() - 0.5) * 3, model.pos[i * 3 + 1] + Math.random() * 3 + 0.5, (Math.random() - 0.5) * 4, seed], i * 4);
+    // the opening dust cloud hangs just above and around the logo, so it has little distance to gather
+    else startData.set([model.pos[i * 3] + (Math.random() - 0.5) * 1.6, model.pos[i * 3 + 1] + Math.random() * 1.4 + 0.2, (Math.random() - 0.5) * 2, seed], i * 4);
   }
   const dataTex = (d) => { const t = new THREE.DataTexture(d, S, S, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; };
   const tgtTex = dataTex(tgtData);
@@ -60,7 +61,7 @@ function start(renderer) {
   const copyMat = new THREE.ShaderMaterial({ uniforms: { tSrc: { value: null } }, vertexShader: simVert,
     fragmentShader: `uniform sampler2D tSrc; varying vec2 vUv; void main() { gl_FragColor = texture2D(tSrc, vUv); }` });
   const velMat = new THREE.ShaderMaterial({
-    uniforms: { tPos: { value: null }, tVel: { value: null }, tTgt: { value: tgtTex }, uDt: { value: 0 }, uTime: { value: 0 },
+    uniforms: { tPos: { value: null }, tVel: { value: null }, tTgt: { value: tgtTex }, uDt: { value: 0 }, uTime: { value: 0 }, uIntro: { value: 1 },
       uPtr: { value: new THREE.Vector3() }, uPtrPrev: { value: new THREE.Vector3() }, uPtrVel: { value: new THREE.Vector3() },
       uPtrOn: { value: 0 }, uR: { value: small ? 0.7 : 0.55 } },
     vertexShader: simVert,
@@ -72,7 +73,7 @@ function start(renderer) {
     // - the plume drifts slower than the pointer, rises, and curls in broad smoke-like eddies, rocking a little
     // - airborne grains glide and drift home gently; once close they settle firmly back in place
     fragmentShader: `
-      uniform sampler2D tPos, tVel, tTgt; uniform float uDt, uTime, uPtrOn, uR; uniform vec3 uPtr, uPtrPrev, uPtrVel;
+      uniform sampler2D tPos, tVel, tTgt; uniform float uDt, uTime, uPtrOn, uR, uIntro; uniform vec3 uPtr, uPtrPrev, uPtrVel;
       varying vec2 vUv;
       float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       float noise(vec2 p) {
@@ -97,11 +98,14 @@ function start(renderer) {
 
         // the way home: a gentle pull while airborne, a firm one once close
         v += o * mix(16.0, 1.6 + seed * 1.4, air) * uDt;
+        // when the page opens, the logo condenses out of its dust cloud quickly: a strong extra pull home
+        // that fades out over the first few seconds, before the gentle plume physics take over
+        v += o * uIntro * 7.0 * uDt;
 
         if (off > 0.02) {
           // the air only stirs a grain while it is still carried: as it slows, the eddies let go
-          // and the pull home wins, so every grain settles back
-          float sp = length(v.xy), moving = air * smoothstep(0.03, 0.6, sp);
+          // and the pull home wins, so every grain settles back (and barely at all while gathering)
+          float sp = length(v.xy), moving = air * smoothstep(0.03, 0.6, sp) * (1.0 - 0.8 * uIntro);
           // broad, slow eddies, so the plume curls like smoke instead of scattering
           v.xy += swirl(p.xy * 0.55 + vec2(uTime * 0.12, uTime * 0.07) + seed * 0.6) * 2.0 * moving * uDt;
           // a gentle sideways rock across the direction of travel
@@ -132,7 +136,7 @@ function start(renderer) {
         }
 
         // drag: airborne grains glide, settled ones stop quickly
-        v *= exp(-mix(5.5, 1.1, air) * uDt);
+        v *= exp(-(mix(5.5, 1.1, air) + uIntro * 3.5) * uDt);   // extra drag while gathering, so nothing overshoots
         gl_FragColor = vec4(v, loose);
       }`,
   });
@@ -401,23 +405,28 @@ function start(renderer) {
 
   let clock = 0, last = performance.now(), visible = true;
   function frame(now) {
-    const dt = Math.min(0.033, (now - last) / 1000); last = now;
+    // When frames come slowly (a weak graphics card, a busy machine), the simulation catches up in up to
+    // four small steps instead of slowing to a crawl, so the logo still forms in about the same time.
+    const real = Math.min(0.25, (now - last) / 1000); last = now;
+    const steps = Math.max(1, Math.min(4, Math.ceil(real / 0.034)));
+    const dt = Math.min(0.034, real / steps);
     if (visible && !document.hidden) {
-      clock += dt;
+      clock += dt * steps;
       pose(clock);
       roomTick(clock);
       const u = velMat.uniforms;
+      u.uIntro.value = Math.max(0, 1 - clock / 4);   // the opening gather: strong for 4 seconds, then gone
       u.uPtrOn.value = ptr.on ? 1 : 0;
       // the wind's speed follows the pointer's, smoothed so a jittery mouse still makes a steady gust,
       // and dying away within a fraction of a second once the pointer stops
-      const k = 1 / Math.max(dt, 0.008), ease = Math.min(1, dt * 14);
+      const k = 1 / Math.max(dt * steps, 0.008), ease = Math.min(1, dt * steps * 14);
       ptr.vx = (ptr.vx || 0) + ((ptr.x - ptr.px) * k - (ptr.vx || 0)) * ease;
       ptr.vy = (ptr.vy || 0) + ((ptr.y - ptr.py) * k - (ptr.vy || 0)) * ease;
       u.uPtrVel.value.set(ptr.vx, ptr.vy, 0).clampLength(0, 7);
       u.uPtrPrev.value.set(ptr.px, ptr.py, 0);
       u.uPtr.value.set(ptr.x, ptr.y, 0);
       ptr.px = ptr.x; ptr.py = ptr.y;
-      simulate(dt, clock);
+      for (let s = 0; s < steps; s++) simulate(dt, clock - dt * (steps - 1 - s));
       shared.tPos.value = posA.texture;
       grain.uniforms.uTime.value = clock;
       renderDensity();
