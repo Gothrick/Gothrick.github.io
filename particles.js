@@ -190,7 +190,7 @@ function start(renderer) {
         // icy bead that catches the light, like spray.
         float diff = dot(n, key), bounce = max(dot(n, fill), 0.0);
         float ndv = max(dot(n, V), 0.0);
-        vec3 slate = vec3(0.115, 0.125, 0.145) * (0.88 + 0.24 * fract(aSeed * 13.7));   // each bead a touch different
+        vec3 slate = vec3(0.15, 0.163, 0.185) * (0.88 + 0.24 * fract(aSeed * 13.7));   // each bead a touch different
         float wrap = clamp((diff + 0.35) / 1.35, 0.0, 1.0);                               // soft, wrapped light
         float light = 0.16 + wrap * wrap * 1.05 + bounce * 0.22;
         float rim = pow(1.0 - ndv, 3.0) * smoothstep(-0.2, 0.6, n.y + 0.4);               // the glass lights the edges
@@ -199,9 +199,10 @@ function start(renderer) {
           rdir.y = -rdir.y;
         #endif
         vec3 c = slate * light + vec3(0.55, 0.6, 0.66) * rim * 0.55 + room(rdir) * 0.035;
-        // loose grains: pale ice that brightens the further it is carried, some glinting past white (bloom)
-        float sparkle = 0.85 + 0.6 * step(0.82, fract(aSeed * 31.7));
-        vec3 ice = vec3(0.78, 0.84, 0.9) * sparkle;
+        // loose grains: a lighter grey of the same stone, only a step brighter than the body, so a gust
+        // reads as dust lifting off rather than white flakes; a few catch a little more light
+        float sparkle = 0.9 + 0.25 * step(0.85, fract(aSeed * 31.7));
+        vec3 ice = vec3(0.3, 0.325, 0.36) * sparkle;
         vCol = mix(c, ice, dust);
         vDust = dust;
         vAlpha = 1.0;
@@ -215,8 +216,8 @@ function start(renderer) {
         // front grains with the object's own dark, instead of letting the bright glass show through as specks
         float behind = (1.0 - dust) * smoothstep(0.0, -0.15, dot(n, V));
         vCol = mix(vCol, slate * 0.35, behind);
-        // loose grains swell a little, the way spray catches the eye
-        gl_PointSize = uSize * (0.9 + 0.2 * aSeed) * (1.0 + dust * 0.55) / -mv.z;
+        // loose grains get finer as they scatter, like dust, instead of swelling into flakes
+        gl_PointSize = uSize * (0.9 + 0.2 * aSeed) * (1.0 - dust * 0.3) / -mv.z;
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: `
@@ -229,8 +230,8 @@ function start(renderer) {
         vec3 L = normalize(vec3(-0.35, 0.75, 0.55));
         float shade = mix(0.62, 1.12, clamp(dot(b, L), 0.0, 1.0));
         float glint = pow(max(dot(reflect(-L, b), vec3(0.0, 0.0, 1.0)), 0.0), 18.0);
-        // solid beads: a gentle roundness; loose ones: a strong glint that glows
-        vec3 col = vCol * mix(mix(1.0, shade, 0.55), shade, vDust) + vec3(1.0) * glint * (0.08 + vDust * 1.1);
+        // solid beads: a gentle roundness; loose ones: a soft glint, never a white flash
+        vec3 col = vCol * mix(mix(1.0, shade, 0.55), shade, vDust) + vec3(1.0) * glint * (0.06 + vDust * 0.18);
         gl_FragColor = vec4(col, vAlpha);
       }`,
   });
