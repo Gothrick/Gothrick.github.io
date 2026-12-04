@@ -62,7 +62,7 @@ function start(renderer) {
   const velMat = new THREE.ShaderMaterial({
     uniforms: { tPos: { value: null }, tVel: { value: null }, tTgt: { value: tgtTex }, uDt: { value: 0 }, uTime: { value: 0 },
       uPtr: { value: new THREE.Vector3() }, uPtrPrev: { value: new THREE.Vector3() }, uPtrVel: { value: new THREE.Vector3() },
-      uPtrOn: { value: 0 }, uR: { value: small ? 0.5 : 0.38 } },
+      uPtrOn: { value: 0 }, uR: { value: small ? 0.8 : 0.62 } },
     vertexShader: simVert,
     // The pointer is a gust of wind, and the grains behave like leaves in it:
     // - only a moving pointer makes wind; a still one leaves the logo alone
@@ -111,13 +111,15 @@ function start(renderer) {
           float h = clamp(dot(p.xy - a, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
           vec2 away = p.xy - (a + ab * h); float dl = length(away);
           if (dl < uR) {
-            float q = 1.0 - dl / uR, fall = q * q * (3.0 - 2.0 * q);
+            // a broad front of moving air, strongest in its core and thinning out to its edges,
+            // so a sweep lifts a wide band like a gust, not a thin brush stroke
+            float q = 1.0 - dl / uR, fall = q * (2.0 - q);
             float speed = length(uPtrVel.xy), gust = smoothstep(0.15, 2.5, speed);
             float catchy = 5.0 + seed * 9.0;               // how quickly this grain takes the wind's speed
             vec2 wind = uPtrVel.xy * 1.1;
             v.xy += (wind - v.xy) * min(1.0, fall * gust * catchy * uDt);
             v.y += fall * gust * (0.6 + seed) * 1.4 * uDt;  // a little lift
-            v.xy += (dl > 1e-4 ? away / dl : vec2(0.0)) * fall * gust * speed * 0.3 * uDt;  // the gust fans out
+            v.xy += (dl > 1e-4 ? away / dl : vec2(0.0)) * fall * gust * speed * 0.75 * uDt;  // the gust fans out
             v.z += (seed - 0.45) * fall * gust * speed * 1.2 * uDt;
           }
         }
