@@ -62,14 +62,15 @@ function start(renderer) {
   const velMat = new THREE.ShaderMaterial({
     uniforms: { tPos: { value: null }, tVel: { value: null }, tTgt: { value: tgtTex }, uDt: { value: 0 }, uTime: { value: 0 },
       uPtr: { value: new THREE.Vector3() }, uPtrPrev: { value: new THREE.Vector3() }, uPtrVel: { value: new THREE.Vector3() },
-      uPtrOn: { value: 0 }, uR: { value: small ? 0.8 : 0.62 } },
+      uPtrOn: { value: 0 }, uR: { value: small ? 0.62 : 0.48 } },
     vertexShader: simVert,
-    // The pointer is a gust of wind, and the grains behave like leaves in it:
-    // - only a moving pointer makes wind; a still one leaves the logo alone
-    // - the air moves with the pointer, over the whole path since the last frame, and fades smoothly at its edge
-    // - each grain is pulled toward the air's speed by drag (light ones catch it faster), lifts a little,
-    //   then tumbles in slow swirling air and flutters side to side as it drifts
-    // - airborne grains glide (little drag) and drift home gently; once close they settle firmly back in place
+    // The pointer is a breath of wind that erodes the logo like sand, as in the reference:
+    // - only a moving pointer makes wind (even a slow one); a still one leaves the logo alone
+    // - the air moves with the pointer, over its whole path since the last frame, fading smoothly at its edge
+    // - grains peel off gradually: each is eased toward the air's speed by drag, light ones first, so the
+    //   blown-off part trails away as a connected plume, dense at the logo and thinning toward its tip
+    // - the plume drifts slower than the pointer, rises, and curls in broad smoke-like eddies, rocking a little
+    // - airborne grains glide and drift home gently; once close they settle firmly back in place
     fragmentShader: `
       uniform sampler2D tPos, tVel, tTgt; uniform float uDt, uTime, uPtrOn, uR; uniform vec3 uPtr, uPtrPrev, uPtrVel;
       varying vec2 vUv;
@@ -86,24 +87,28 @@ function start(renderer) {
       }
       void main() {
         vec4 P = texture2D(tPos, vUv); vec3 p = P.xyz; float seed = P.w;
-        vec3 v = texture2D(tVel, vUv).xyz, t = texture2D(tTgt, vUv).xyz;
+        vec4 V = texture2D(tVel, vUv); vec3 v = V.xyz; float loose = V.w;
+        vec3 t = texture2D(tTgt, vUv).xyz;
         vec3 o = t - p; float off = length(o);
-        float air = smoothstep(0.03, 0.35, off);          // 0 = resting in the logo, 1 = blown away
+        // 'loose' builds up while the wind touches a grain and fades over a few seconds: a loosened grain is
+        // held only gently, so it can drift off with the plume; an untouched one stays firmly in the logo
+        loose = max(0.0, loose - 0.3 * uDt);
+        float air = max(smoothstep(0.03, 0.35, off), loose);   // 0 = resting in the logo, 1 = blown away
 
         // the way home: a gentle pull while airborne, a firm one once close
-        v += o * mix(16.0, 2.4 + seed * 1.6, air) * uDt;
+        v += o * mix(16.0, 1.6 + seed * 1.4, air) * uDt;
 
         if (off > 0.02) {
           // the air only stirs a grain while it is still carried: as it slows, the eddies let go
           // and the pull home wins, so every grain settles back
-          float sp = length(v.xy), moving = air * smoothstep(0.05, 0.8, sp);
-          // tumbling in eddies that drift slowly through the room
-          v.xy += swirl(p.xy * 1.2 + vec2(uTime * 0.3, uTime * 0.17) + seed * 5.0) * 1.6 * moving * uDt;
-          // flutter: a sideways rock across the direction of travel, like a falling leaf
+          float sp = length(v.xy), moving = air * smoothstep(0.03, 0.6, sp);
+          // broad, slow eddies, so the plume curls like smoke instead of scattering
+          v.xy += swirl(p.xy * 0.55 + vec2(uTime * 0.12, uTime * 0.07) + seed * 0.6) * 2.0 * moving * uDt;
+          // a gentle sideways rock across the direction of travel
           vec2 across = sp > 1e-4 ? vec2(-v.y, v.x) / sp : vec2(0.0);
-          v.xy += across * sin(uTime * (5.0 + seed * 5.0) + seed * 40.0) * min(sp, 1.5) * 1.8 * moving * uDt;
-          v.z += sin(uTime * (3.0 + seed * 3.0) + seed * 17.0) * 0.6 * moving * uDt;
-          v.y -= 0.4 * moving * uDt;                       // and a slow fall
+          v.xy += across * sin(uTime * (2.5 + seed * 2.0) + seed * 40.0) * min(sp, 1.0) * 0.8 * moving * uDt;
+          v.z += sin(uTime * (1.8 + seed * 1.5) + seed * 17.0) * 0.4 * moving * uDt;
+          v.y += 0.3 * moving * uDt;                       // the plume rises a little, like warm dust
         }
 
         if (uPtrOn > 0.5) {
@@ -111,22 +116,24 @@ function start(renderer) {
           float h = clamp(dot(p.xy - a, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
           vec2 away = p.xy - (a + ab * h); float dl = length(away);
           if (dl < uR) {
-            // a broad front of moving air, strongest in its core and thinning out to its edges,
-            // so a sweep lifts a wide band like a gust, not a thin brush stroke
-            float q = 1.0 - dl / uR, fall = q * (2.0 - q);
-            float speed = length(uPtrVel.xy), gust = smoothstep(0.15, 2.5, speed);
-            float catchy = 5.0 + seed * 9.0;               // how quickly this grain takes the wind's speed
-            vec2 wind = uPtrVel.xy * 1.1;
-            v.xy += (wind - v.xy) * min(1.0, fall * gust * catchy * uDt);
-            v.y += fall * gust * (0.6 + seed) * 1.4 * uDt;  // a little lift
-            v.xy += (dl > 1e-4 ? away / dl : vec2(0.0)) * fall * gust * speed * 0.75 * uDt;  // the gust fans out
-            v.z += (seed - 0.45) * fall * gust * speed * 1.2 * uDt;
+            float q = 1.0 - dl / uR, fall = q * q * (3.0 - 2.0 * q);
+            float speed = length(uPtrVel.xy), gust = smoothstep(0.03, 1.6, speed);
+            // the surface loosens progressively: light grains (high seed) let go first, heavy ones later
+            loose = min(1.0, loose + fall * gust * (0.8 + seed * 3.2) * 4.0 * uDt);
+            // drag, not a shove: a loosened grain eases toward the air's speed, so the blown part
+            // trails away as a plume instead of being flung
+            float catchy = 1.5 + seed * 3.5;
+            vec2 wind = uPtrVel.xy * 0.6;                  // the plume drifts slower than the hand
+            v.xy += (wind - v.xy) * min(1.0, fall * gust * catchy * loose * uDt);
+            v.y += fall * gust * (0.3 + seed * 0.6) * uDt;  // a little lift
+            v.xy += (dl > 1e-4 ? away / dl : vec2(0.0)) * fall * gust * speed * 0.2 * uDt;
+            v.z += (seed - 0.45) * fall * gust * speed * 0.6 * uDt;
           }
         }
 
         // drag: airborne grains glide, settled ones stop quickly
-        v *= exp(-mix(5.5, 1.3, air) * uDt);
-        gl_FragColor = vec4(v, 1.0);
+        v *= exp(-mix(5.5, 1.1, air) * uDt);
+        gl_FragColor = vec4(v, loose);
       }`,
   });
   const posMat = new THREE.ShaderMaterial({
@@ -178,7 +185,7 @@ function start(renderer) {
       }
       void main() {
         vec3 p = texture2D(tPos, aRef).xyz, t = texture2D(tTgt, aRef).xyz;
-        float dust = smoothstep(0.03, 0.3, length(t - p));   // turns to ice as soon as it is clearly loose
+        float dust = smoothstep(0.03, 0.6, length(t - p));   // lightens gradually the further it is carried
         vec4 wp = modelMatrix * vec4(p, 1.0);
         vec3 n = normalize(mat3(modelMatrix) * aNormal);
         vec3 V = normalize(cameraPosition - wp.xyz);
