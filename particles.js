@@ -161,7 +161,7 @@ function start(renderer) {
     vertexShader: `
       attribute vec2 aRef; attribute vec3 aNormal; attribute float aShine; attribute float aSeed;
       uniform sampler2D tPos, tTgt; uniform float uSize, uFloor;
-      varying vec3 vCol; varying float vAlpha;
+      varying vec3 vCol; varying float vAlpha; varying float vDust;
       // what a polished surface would mirror in this room: the ring light above, light strips on the
       // glass, the bright band where the glass meets the floor, and the dark floor below
       vec3 room(vec3 r) {
@@ -176,7 +176,7 @@ function start(renderer) {
       }
       void main() {
         vec3 p = texture2D(tPos, aRef).xyz, t = texture2D(tTgt, aRef).xyz;
-        float dust = smoothstep(0.04, 0.7, length(t - p));
+        float dust = smoothstep(0.03, 0.3, length(t - p));   // turns to ice as soon as it is clearly loose
         vec4 wp = modelMatrix * vec4(p, 1.0);
         vec3 n = normalize(mat3(modelMatrix) * aNormal);
         vec3 V = normalize(cameraPosition - wp.xyz);
@@ -185,41 +185,53 @@ function start(renderer) {
         #ifdef REFLECT
           key.y = -key.y; fill.y = -fill.y;
         #endif
-        float diff = max(dot(n, key), 0.0), bounce = max(dot(n, fill), 0.0);
-        float spec = pow(max(dot(n, normalize(key + V)), 0.0), mix(18.0, 90.0, aShine)) * aShine
-                   + pow(max(dot(n, normalize(fill + V)), 0.0), 70.0) * aShine * 0.45;
+        // Like the reference: the object is a soft, matte mass of dark slate beads (ash or felt, not metal),
+        // lit by the light overhead and the glass around it; a grain that blows loose turns into a bright,
+        // icy bead that catches the light, like spray.
+        float diff = dot(n, key), bounce = max(dot(n, fill), 0.0);
         float ndv = max(dot(n, V), 0.0);
-        // gull grey, like brushed aluminium: some diffuse light, mostly reflection
-        vec3 grey = vec3(0.36, 0.375, 0.395);
-        float light = 0.03 + pow(diff, 1.3) * 0.75 + bounce * 0.12;
-        light *= mix(0.35, 1.0, smoothstep(-0.9, 0.5, dot(n, key)));
+        vec3 slate = vec3(0.115, 0.125, 0.145) * (0.88 + 0.24 * fract(aSeed * 13.7));   // each bead a touch different
+        float wrap = clamp((diff + 0.35) / 1.35, 0.0, 1.0);                               // soft, wrapped light
+        float light = 0.16 + wrap * wrap * 1.05 + bounce * 0.22;
+        float rim = pow(1.0 - ndv, 3.0) * smoothstep(-0.2, 0.6, n.y + 0.4);               // the glass lights the edges
         vec3 rdir = reflect(-V, n);
         #ifdef REFLECT
           rdir.y = -rdir.y;
         #endif
-        float fres = 0.32 + 0.68 * pow(1.0 - ndv, 4.0);
-        vec3 c = grey * light + room(rdir) * fres * 0.75 + vec3(1.0) * spec * 0.9;
-        c *= mix(1.0, 0.65, smoothstep(-0.2, 0.25, -dot(n, V)));
-        vCol = mix(c, vec3(0.42, 0.44, 0.47), dust);
+        vec3 c = slate * light + vec3(0.55, 0.6, 0.66) * rim * 0.55 + room(rdir) * 0.035;
+        // loose grains: pale ice that brightens the further it is carried, some glinting past white (bloom)
+        float sparkle = 0.85 + 0.6 * step(0.82, fract(aSeed * 31.7));
+        vec3 ice = vec3(0.78, 0.84, 0.9) * sparkle;
+        vCol = mix(c, ice, dust);
+        vDust = dust;
         vAlpha = 1.0;
         #ifdef REFLECT
-          // the mirrored sword fades with its distance below the pedestal top
-          vAlpha = 0.6 * exp(-(uFloor - wp.y) * 0.4);
-          vCol *= 0.8;
+          // the mirrored logo fades with its distance below the pedestal top
+          vAlpha = 0.55 * exp(-(uFloor - wp.y) * 0.4);
+          vCol *= 0.75;
         #endif
         vec4 mv = viewMatrix * wp;
-        // grains on the far side of a solid surface are hidden, like back faces of a mesh; without this
-        // they show through the gaps between front grains as salt-and-pepper noise
-        float hidden = (1.0 - dust) * step(dot(n, V), -0.05);
-        gl_PointSize = uSize * (0.9 + 0.2 * aSeed) * (1.0 - dust * 0.3) * (1.0 - hidden) / -mv.z;
+        // grains on the far side of the surface stay, drawn in deep shade: they fill any gap between the
+        // front grains with the object's own dark, instead of letting the bright glass show through as specks
+        float behind = (1.0 - dust) * smoothstep(0.0, -0.15, dot(n, V));
+        vCol = mix(vCol, slate * 0.35, behind);
+        // loose grains swell a little, the way spray catches the eye
+        gl_PointSize = uSize * (0.9 + 0.2 * aSeed) * (1.0 + dust * 0.55) / -mv.z;
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: `
-      varying vec3 vCol; varying float vAlpha;
+      varying vec3 vCol; varying float vAlpha; varying float vDust;
       void main() {
-        // solid round grains: no soft rim, so nothing behind shows through between them
-        if (length(gl_PointCoord - 0.5) > 0.5) discard;
-        gl_FragColor = vec4(vCol, vAlpha);
+        // every grain is a tiny lit bead: a sphere seen face-on, lit from the light overhead
+        vec2 c = gl_PointCoord * 2.0 - 1.0; float r2 = dot(c, c);
+        if (r2 > 1.0) discard;
+        vec3 b = vec3(c.x, -c.y, sqrt(1.0 - r2));
+        vec3 L = normalize(vec3(-0.35, 0.75, 0.55));
+        float shade = mix(0.62, 1.12, clamp(dot(b, L), 0.0, 1.0));
+        float glint = pow(max(dot(reflect(-L, b), vec3(0.0, 0.0, 1.0)), 0.0), 18.0);
+        // solid beads: a gentle roundness; loose ones: a strong glint that glows
+        vec3 col = vCol * mix(mix(1.0, shade, 0.55), shade, vDust) + vec3(1.0) * glint * (0.08 + vDust * 1.1);
+        gl_FragColor = vec4(col, vAlpha);
       }`,
   });
   const sword = new THREE.Points(pg, pointsMaterial(false));
