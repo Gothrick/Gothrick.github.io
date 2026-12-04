@@ -62,7 +62,7 @@ function start(renderer) {
   const velMat = new THREE.ShaderMaterial({
     uniforms: { tPos: { value: null }, tVel: { value: null }, tTgt: { value: tgtTex }, uDt: { value: 0 }, uTime: { value: 0 },
       uPtr: { value: new THREE.Vector3() }, uPtrPrev: { value: new THREE.Vector3() }, uPtrVel: { value: new THREE.Vector3() },
-      uPtrOn: { value: 0 }, uR: { value: small ? 0.62 : 0.48 } },
+      uPtrOn: { value: 0 }, uR: { value: small ? 0.7 : 0.55 } },
     vertexShader: simVert,
     // The pointer is a breath of wind that erodes the logo like sand, as in the reference:
     // - only a moving pointer makes wind (even a slow one); a still one leaves the logo alone
@@ -119,11 +119,11 @@ function start(renderer) {
             float q = 1.0 - dl / uR, fall = q * q * (3.0 - 2.0 * q);
             float speed = length(uPtrVel.xy), gust = smoothstep(0.03, 1.6, speed);
             // the surface loosens progressively: light grains (high seed) let go first, heavy ones later
-            loose = min(1.0, loose + fall * gust * (0.8 + seed * 3.2) * 4.0 * uDt);
+            loose = min(1.0, loose + fall * gust * (0.8 + seed * 3.2) * 6.0 * uDt);
             // drag, not a shove: a loosened grain eases toward the air's speed, so the blown part
             // trails away as a plume instead of being flung
-            float catchy = 1.5 + seed * 3.5;
-            vec2 wind = uPtrVel.xy * 0.6;                  // the plume drifts slower than the hand
+            float catchy = 2.0 + seed * 4.5;
+            vec2 wind = uPtrVel.xy * 0.75;                 // the plume drifts a little slower than the hand
             v.xy += (wind - v.xy) * min(1.0, fall * gust * catchy * loose * uDt);
             v.y += fall * gust * (0.3 + seed * 0.6) * uDt;  // a little lift
             v.xy += (dl > 1e-4 ? away / dl : vec2(0.0)) * fall * gust * speed * 0.2 * uDt;
@@ -164,13 +164,16 @@ function start(renderer) {
   pg.setAttribute("aNormal", new THREE.BufferAttribute(model.normal, 3));
   pg.setAttribute("aShine", new THREE.BufferAttribute(model.shine, 1));
   pg.setAttribute("aSeed", new THREE.BufferAttribute(seeds, 1));
-  const shared = { tPos: { value: posA.texture }, tTgt: { value: tgtTex }, uSize: { value: 1 }, uFloor: { value: FLOOR_Y } };
+  // the backlight pass (set up further down) fills this with how much dust stands along each line of sight
+  const densityRT = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false });
+  const shared = { tPos: { value: posA.texture }, tTgt: { value: tgtTex }, uSize: { value: 1 }, uFloor: { value: FLOOR_Y },
+    tDensity: { value: densityRT.texture }, uDensityK: { value: 2.2 }, uBack: { value: 1.0 } };
   const pointsMaterial = (reflect) => new THREE.ShaderMaterial({
     uniforms: shared, defines: reflect ? { REFLECT: 1 } : {}, transparent: reflect, depthWrite: !reflect,
     vertexShader: `
       attribute vec2 aRef; attribute vec3 aNormal; attribute float aShine; attribute float aSeed;
-      uniform sampler2D tPos, tTgt; uniform float uSize, uFloor;
-      varying vec3 vCol; varying float vAlpha; varying float vDust;
+      uniform sampler2D tPos, tTgt, tDensity; uniform float uSize, uFloor, uDensityK, uBack;
+      varying vec3 vCol; varying float vAlpha; varying float vDust; varying vec3 vTrans;
       // what a polished surface would mirror in this room: the ring light above, light strips on the
       // glass, the bright band where the glass meets the floor, and the dark floor below
       vec3 room(vec3 r) {
@@ -208,39 +211,63 @@ function start(renderer) {
           rdir.y = -rdir.y;
         #endif
         vec3 c = slate * light + vec3(0.55, 0.6, 0.66) * rim * 0.55 + room(rdir) * 0.035;
-        // loose grains: a lighter grey of the same stone, only a step brighter than the body, so a gust
-        // reads as dust lifting off rather than white flakes; a few catch a little more light
+        vec4 mv = viewMatrix * wp;
+        vec4 clip = projectionMatrix * mv;
+
+        // Backlight, as in the reference: the bright glass and light behind shine through the dust.
+        // The backlight pass counts the grains along this line of sight: the solid logo is thick enough
+        // to block the light (it only bleeds round its thinnest edges), loose dust glows where it is
+        // thin and dims itself where it bunches into a clump.
+        float throughSolid = 0.0, throughDust = 0.0;
+        #ifndef REFLECT
+          vec2 suv = clip.xy / clip.w * 0.5 + 0.5;
+          vec2 dens = texture2D(tDensity, suv).rg;
+          throughSolid = exp(-dens.r * uDensityK);
+          throughDust = exp(-dens.g * uDensityK * 0.8);
+        #endif
+        vec3 backlight = vec3(0.86, 0.9, 0.96) * uBack;
+        c += backlight * throughSolid * 0.45;                              // light bleeding round thin edges
         float sparkle = 0.9 + 0.25 * step(0.85, fract(aSeed * 31.7));
-        vec3 ice = vec3(0.3, 0.325, 0.36) * sparkle;
+        vec3 ice = mix(vec3(0.19, 0.205, 0.23), backlight * 0.74, throughDust) * sparkle;
         vCol = mix(c, ice, dust);
         vDust = dust;
+        // the light that passes through this glass bead: little inside the logo, plenty in a thin wisp
+        vTrans = backlight * mix(throughSolid, throughDust, dust) + vec3(0.035, 0.04, 0.045);
         vAlpha = 1.0;
         #ifdef REFLECT
           // the mirrored logo fades with its distance below the pedestal top
           vAlpha = 0.55 * exp(-(uFloor - wp.y) * 0.4);
-          vCol *= 0.75;
+          vCol *= 0.75; vTrans *= 0.5;
         #endif
-        vec4 mv = viewMatrix * wp;
         // grains on the far side of the surface stay, drawn in deep shade: they fill any gap between the
         // front grains with the object's own dark, instead of letting the bright glass show through as specks
         float behind = (1.0 - dust) * smoothstep(0.0, -0.15, dot(n, V));
         vCol = mix(vCol, slate * 0.35, behind);
         // loose grains get finer as they scatter, like dust, instead of swelling into flakes
         gl_PointSize = uSize * (0.9 + 0.2 * aSeed) * (1.0 - dust * 0.3) / -mv.z;
-        gl_Position = projectionMatrix * mv;
+        gl_Position = clip;
       }`,
     fragmentShader: `
-      varying vec3 vCol; varying float vAlpha; varying float vDust;
+      varying vec3 vCol; varying float vAlpha; varying float vDust; varying vec3 vTrans;
       void main() {
-        // every grain is a tiny lit bead: a sphere seen face-on, lit from the light overhead
+        // every grain is a tiny glass bead: a sphere seen face-on
         vec2 c = gl_PointCoord * 2.0 - 1.0; float r2 = dot(c, c);
         if (r2 > 1.0) discard;
         vec3 b = vec3(c.x, -c.y, sqrt(1.0 - r2));
         vec3 L = normalize(vec3(-0.35, 0.75, 0.55));
-        float shade = mix(0.62, 1.12, clamp(dot(b, L), 0.0, 1.0));
-        float glint = pow(max(dot(reflect(-L, b), vec3(0.0, 0.0, 1.0)), 0.0), 18.0);
-        // solid beads: a gentle roundness; loose ones: a soft glint, never a white flash
-        vec3 col = vCol * mix(mix(1.0, shade, 0.55), shade, vDust) + vec3(1.0) * glint * (0.06 + vDust * 0.18);
+        float face = b.z, fres = pow(1.0 - face, 2.2);
+        // inside: the bead's own smoked tint plus the light coming through it, gathered toward the centre
+        // the way a lens does
+        vec3 inside = vCol * (0.6 + 0.3 * face) + vTrans * (0.3 + 0.7 * face * face);
+        // the rim reflects the pale room, more on clear loose beads than on the packed logo
+        vec3 rim = vec3(0.6, 0.65, 0.71);
+        vec3 col = mix(inside, rim, fres * mix(0.35, 0.7, vDust));
+        // a small, sharp highlight from the light overhead
+        float spec = pow(max(dot(reflect(-L, b), vec3(0.0, 0.0, 1.0)), 0.0), 70.0);
+        col += vec3(1.0) * spec * (0.3 + vDust * 0.35);
+        // and the light focused on the far side of the bead, strongest where light gets through
+        vec2 k = b.xy - vec2(0.17, -0.36);
+        col += vec3(0.85, 0.92, 1.0) * exp(-dot(k, k) * 22.0) * (0.08 + 0.6 * vTrans.g);
         gl_FragColor = vec4(col, vAlpha);
       }`,
   });
@@ -249,6 +276,39 @@ function start(renderer) {
   sword.frustumCulled = mirror.frustumCulled = false;
   mirror.matrixAutoUpdate = false;
   mirror.renderOrder = 1;
+
+  // --- the backlight pass: a quarter-size picture of how much dust stands along each line of sight ----
+  // Every grain adds a small soft dab; overlapping grains add up. The main pass reads it back to decide
+  // how much of the light behind gets through to each grain.
+  // Two counts: red = grains still in the logo (the solid mass that blocks the light), green = loose dust
+  // (so a thin wisp glows and only a thick clump of dust dims itself).
+  const densityMat = new THREE.ShaderMaterial({
+    uniforms: { tPos: shared.tPos, tTgt: shared.tTgt, uDW: { value: 0.08 } },
+    transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `attribute vec2 aRef; uniform sampler2D tPos, tTgt; varying float vLoose;
+      void main() {
+        vec3 p = texture2D(tPos, aRef).xyz;
+        vLoose = smoothstep(0.03, 0.3, length(texture2D(tTgt, aRef).xyz - p));
+        gl_PointSize = 3.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+      }`,
+    fragmentShader: `uniform float uDW; varying float vLoose;
+      void main() { vec2 c = gl_PointCoord * 2.0 - 1.0; float r2 = dot(c, c); if (r2 > 1.0) discard;
+        float w = exp(-r2 * 2.5) * uDW;
+        gl_FragColor = vec4(w * (1.0 - vLoose), w * vLoose, 0.0, 1.0); }`,
+  });
+  const densityPoints = new THREE.Points(pg, densityMat);
+  densityPoints.frustumCulled = false;
+  densityPoints.matrixAutoUpdate = false;
+  const densityScene = new THREE.Scene();
+  densityScene.add(densityPoints);
+  const black = new THREE.Color(0, 0, 0), keepClear = new THREE.Color();
+  function renderDensity() {
+    densityPoints.matrix.copy(sword.matrixWorld); densityPoints.matrixWorld.copy(sword.matrixWorld);
+    renderer.getClearColor(keepClear); const keepAlpha = renderer.getClearAlpha();
+    renderer.setRenderTarget(densityRT); renderer.setClearColor(black, 1); renderer.clear(true, false, false);
+    renderer.render(densityScene, camera);
+    renderer.setRenderTarget(null); renderer.setClearColor(keepClear, keepAlpha);
+  }
 
   // --- the room ------------------------------------------------------------------------------------
   const scene = new THREE.Scene();
@@ -300,6 +360,12 @@ function start(renderer) {
     // grain size: just big enough that the front surface closes up with no gaps showing through
     shared.uSize.value = (small ? 40 : 32) * dpr * scale * (H / 900);
     dustMat.uniforms.uSize.value = 40 * dpr * scale * (H / 900);
+    // backlight pass at a quarter of the screen size; each grain's dab is weighted so that "how much dust"
+    // means the same on every screen: fewer screen pixels per unit or fewer grains (phones) are evened out
+    const qh = Math.max(1, Math.round((H * dpr) / 4)), qw = Math.max(1, Math.round((W * dpr) / 4));
+    densityRT.setSize(qw, qh);
+    const qPerUnit = qh / (2 * Math.tan((FOV * Math.PI) / 360) * D);
+    densityMat.uniforms.uDW.value = 0.08 * Math.pow(31 / qPerUnit, 2) * (589824 / COUNT);
   }
 
   const mirrorM = new THREE.Matrix4();
@@ -354,16 +420,25 @@ function start(renderer) {
       simulate(dt, clock);
       shared.tPos.value = posA.texture;
       grain.uniforms.uTime.value = clock;
+      renderDensity();
       composer.render(dt);
     }
     requestAnimationFrame(frame);
   }
-  function still() { pose(0); roomTick(0); shared.tPos.value = posA.texture; composer.render(); }
+  function still() { pose(0); roomTick(0); shared.tPos.value = posA.texture; renderDensity(); composer.render(); }
 
   let resizeTimer = 0;
   addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { resize(); if (reduced) still(); }, 150); });
   new IntersectionObserver((es) => { visible = es[0].isIntersecting; }).observe(hero);
   resize();
   if (reduced) still(); else requestAnimationFrame(frame);
-  window.__katana = { count: COUNT, float: floatOK };
+  window.__katana = {
+    count: COUNT, float: floatOK,
+    // debugging aid: the backlight pass's counts (solid, loose) at a point given as 0..1 of the hero
+    density(u, v) {
+      const w = densityRT.width, h = densityRT.height, px = new Uint16Array(4);
+      renderer.readRenderTargetPixels(densityRT, Math.floor(u * w), Math.floor((1 - v) * h), 1, 1, px);
+      return [THREE.DataUtils.fromHalfFloat(px[0]), THREE.DataUtils.fromHalfFloat(px[1])];
+    },
+  };
 }
