@@ -61,33 +61,69 @@ function start(renderer) {
     fragmentShader: `uniform sampler2D tSrc; varying vec2 vUv; void main() { gl_FragColor = texture2D(tSrc, vUv); }` });
   const velMat = new THREE.ShaderMaterial({
     uniforms: { tPos: { value: null }, tVel: { value: null }, tTgt: { value: tgtTex }, uDt: { value: 0 }, uTime: { value: 0 },
-      uPtr: { value: new THREE.Vector3() }, uPtrVel: { value: new THREE.Vector3() }, uPtrOn: { value: 0 }, uR: { value: small ? 0.85 : 0.62 } },
+      uPtr: { value: new THREE.Vector3() }, uPtrPrev: { value: new THREE.Vector3() }, uPtrVel: { value: new THREE.Vector3() },
+      uPtrOn: { value: 0 }, uR: { value: small ? 0.5 : 0.38 } },
     vertexShader: simVert,
+    // The pointer is a gust of wind, and the grains behave like leaves in it:
+    // - only a moving pointer makes wind; a still one leaves the logo alone
+    // - the air moves with the pointer, over the whole path since the last frame, and fades smoothly at its edge
+    // - each grain is pulled toward the air's speed by drag (light ones catch it faster), lifts a little,
+    //   then tumbles in slow swirling air and flutters side to side as it drifts
+    // - airborne grains glide (little drag) and drift home gently; once close they settle firmly back in place
     fragmentShader: `
-      uniform sampler2D tPos, tVel, tTgt; uniform float uDt, uTime, uPtrOn, uR; uniform vec3 uPtr, uPtrVel;
+      uniform sampler2D tPos, tVel, tTgt; uniform float uDt, uTime, uPtrOn, uR; uniform vec3 uPtr, uPtrPrev, uPtrVel;
       varying vec2 vUv;
       float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+      float noise(vec2 p) {
+        vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y);
+      }
+      // swirling air: the curl of a noise field, so it turns and eddies instead of pushing one way
+      vec2 swirl(vec2 p) {
+        const float e = 0.08;
+        float a = noise(p + vec2(0.0, e)), b = noise(p - vec2(0.0, e)), c = noise(p + vec2(e, 0.0)), d = noise(p - vec2(e, 0.0));
+        return vec2(a - b, -(c - d)) / (2.0 * e);
+      }
       void main() {
         vec4 P = texture2D(tPos, vUv); vec3 p = P.xyz; float seed = P.w;
         vec3 v = texture2D(tVel, vUv).xyz, t = texture2D(tTgt, vUv).xyz;
         vec3 o = t - p; float off = length(o);
-        // solid grains hold tight; loose dust returns slowly and wanders on the way
-        v += o * (2.2 + seed * 1.6 + 14.0 * max(0.0, 1.0 - off * 1.5)) * uDt;
+        float air = smoothstep(0.03, 0.35, off);          // 0 = resting in the logo, 1 = blown away
+
+        // the way home: a gentle pull while airborne, a firm one once close
+        v += o * mix(16.0, 2.4 + seed * 1.6, air) * uDt;
+
         if (off > 0.02) {
-          float a = min(1.0, off * 1.2) * uDt, s = seed * 6.2831;
-          v += vec3(sin(p.y * 2.1 + uTime * 0.9 + s) * 0.9, cos(p.x * 1.7 + uTime * 0.7 + s) * 0.6 + 0.35, sin(p.x * 1.3 + uTime + s) * 0.6) * a;
+          // the air only stirs a grain while it is still carried: as it slows, the eddies let go
+          // and the pull home wins, so every grain settles back
+          float sp = length(v.xy), moving = air * smoothstep(0.05, 0.8, sp);
+          // tumbling in eddies that drift slowly through the room
+          v.xy += swirl(p.xy * 1.2 + vec2(uTime * 0.3, uTime * 0.17) + seed * 5.0) * 1.6 * moving * uDt;
+          // flutter: a sideways rock across the direction of travel, like a falling leaf
+          vec2 across = sp > 1e-4 ? vec2(-v.y, v.x) / sp : vec2(0.0);
+          v.xy += across * sin(uTime * (5.0 + seed * 5.0) + seed * 40.0) * min(sp, 1.5) * 1.8 * moving * uDt;
+          v.z += sin(uTime * (3.0 + seed * 3.0) + seed * 17.0) * 0.6 * moving * uDt;
+          v.y -= 0.4 * moving * uDt;                       // and a slow fall
         }
+
         if (uPtrOn > 0.5) {
-          vec2 d = p.xy - uPtr.xy; float dl = length(d) + 1e-4;
+          vec2 a = uPtrPrev.xy, ab = uPtr.xy - a;
+          float h = clamp(dot(p.xy - a, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
+          vec2 away = p.xy - (a + ab * h); float dl = length(away);
           if (dl < uR) {
-            float f = (1.0 - dl / uR) * uDt * (0.3 + seed * seed * 2.2);
-            vec3 r = vec3(hash(vUv + uTime), hash(vUv * 1.7 + uTime * 1.3), hash(vUv * 2.3 - uTime)) - 0.5;
-            v.xy += (d / dl) * f * 26.0 + uPtrVel.xy * f * 4.0 + r.xy * f * 70.0;
-            v.y += 9.0 * f;
-            v.z += (r.z + 0.2) * f * (30.0 + length(uPtrVel) * 4.0);
+            float q = 1.0 - dl / uR, fall = q * q * (3.0 - 2.0 * q);
+            float speed = length(uPtrVel.xy), gust = smoothstep(0.15, 2.5, speed);
+            float catchy = 5.0 + seed * 9.0;               // how quickly this grain takes the wind's speed
+            vec2 wind = uPtrVel.xy * 1.1;
+            v.xy += (wind - v.xy) * min(1.0, fall * gust * catchy * uDt);
+            v.y += fall * gust * (0.6 + seed) * 1.4 * uDt;  // a little lift
+            v.xy += (dl > 1e-4 ? away / dl : vec2(0.0)) * fall * gust * speed * 0.3 * uDt;  // the gust fans out
+            v.z += (seed - 0.45) * fall * gust * speed * 1.2 * uDt;
           }
         }
-        v *= exp(-1.6 * uDt);
+
+        // drag: airborne grains glide, settled ones stop quickly
+        v *= exp(-mix(5.5, 1.3, air) * uDt);
         gl_FragColor = vec4(v, 1.0);
       }`,
   });
@@ -284,8 +320,13 @@ function start(renderer) {
       roomTick(clock);
       const u = velMat.uniforms;
       u.uPtrOn.value = ptr.on ? 1 : 0;
-      const k = 1 / Math.max(dt, 0.008);
-      u.uPtrVel.value.set((ptr.x - ptr.px) * k, (ptr.y - ptr.py) * k, 0).clampLength(0, 6);
+      // the wind's speed follows the pointer's, smoothed so a jittery mouse still makes a steady gust,
+      // and dying away within a fraction of a second once the pointer stops
+      const k = 1 / Math.max(dt, 0.008), ease = Math.min(1, dt * 14);
+      ptr.vx = (ptr.vx || 0) + ((ptr.x - ptr.px) * k - (ptr.vx || 0)) * ease;
+      ptr.vy = (ptr.vy || 0) + ((ptr.y - ptr.py) * k - (ptr.vy || 0)) * ease;
+      u.uPtrVel.value.set(ptr.vx, ptr.vy, 0).clampLength(0, 7);
+      u.uPtrPrev.value.set(ptr.px, ptr.py, 0);
       u.uPtr.value.set(ptr.x, ptr.y, 0);
       ptr.px = ptr.x; ptr.py = ptr.y;
       simulate(dt, clock);
